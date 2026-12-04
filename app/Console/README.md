@@ -15,6 +15,7 @@ Console/
 │   │   ├── GenerateThumbnailsCommand.php # サムネイル一括生成
 │   │   └── StripImageMetadataCommand.php # 画像の撮影情報を一括除去
 │   ├── LangJsonExportCommand.php         # 翻訳JSONエクスポート
+│   ├── MaskPersonalDataCommand.php       # 検証用DBの個人情報マスク
 │   ├── MFASetupAutoRecovery.php          # 2FA自動リカバリ
 │   └── RemoveUnusedTagsCommand.php       # 未使用タグ削除
 └── Kernel.php                            # コマンドカーネル
@@ -153,6 +154,37 @@ php artisan lang:export
 - `lang/ja.json` に出力
 
 **用途**: 翻訳の漏れをチェック
+
+### MaskPersonalDataCommand
+
+本番のダンプを取り込んだ検証用 DB の、個人情報と認証情報をマスクします。元には戻せません。
+
+```bash
+php artisan app:mask-personal-data
+```
+
+**オプション**:
+
+- `--force`: 確認を省略する（CI 用）。下の実行条件は省略されない
+
+**実行条件**（満たさなければ何も変えずに失敗する）:
+
+- 起動時の環境と `APP_ENV` の設定値の両方が `local` か `testing`
+- 接続先の DB ホストが `127.0.0.1`・`localhost`・`::1` のいずれかで、ソケット（`DB_SOCKET`）を指定していない
+
+SSH トンネルなどで手元のポートを本番 DB につないでいると、このチェックでは見分けられない。確認に表示される対象 DB を確かめること。
+
+**内容**:
+
+- 全ユーザー（退会済みを含む）: `email` を `dummy.{ユーザーID}@example.com`、`password` を `localtest` にする
+- 全ユーザー: 二要素認証の設定、`remember_token`、`invitation_code` を空にする
+- `article_closure_batches.last_error` を空にする
+- `personal_access_tokens`・`password_resets`・`sessions`・`oauth_tokens`・`login_histories`・`jobs`・`failed_jobs`・`cache`・`cache_locks` の全行を削除する
+
+**残るもの**: ユーザー名・表示名、プロフィール、記事（下書き・非公開を含む。検索用の本文も残る）、マイリスト（非公開を含む）、添付ファイルなど利用者の投稿内容。
+マスク後の DB も外部に渡さないこと。
+
+テーブルを追加したら、`MaskPersonalData` で処理するか、テストの残すテーブル一覧に加える（どちらもしないとテストが失敗する）。
 
 ### MFASetupAutoRecovery
 
