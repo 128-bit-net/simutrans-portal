@@ -79,15 +79,7 @@ final class PurgeUser
      */
     public function isUsedByOthers(User $user): bool
     {
-        foreach (Attachment::query()->where('user_id', $user->id)->get() as $attachment) {
-            foreach (($this->findAttachmentReferrers)($attachment) as $referrer) {
-                if ($referrer['user_id'] !== $user->id) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return in_array($user->id, $this->findAttachmentReferrers->findUsersUsedByOthers(), true);
     }
 
     /**

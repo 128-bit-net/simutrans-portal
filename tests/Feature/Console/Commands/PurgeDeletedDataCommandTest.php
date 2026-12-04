@@ -168,6 +168,40 @@ class PurgeDeletedDataCommandTest extends TestCase
         $this->assertDatabaseHas('articles', ['id' => $newerArticle->id]);
     }
 
+    public function test_ユーザーの削除が途中で失敗しても、それまでに消した記事を監査ログに残す(): void
+    {
+        $user = $this->createTrashedUser(91);
+        $deleted = Article::factory()->publish()->create(['user_id' => $user->id]);
+        $failing = Article::factory()->publish()->create(['user_id' => $user->id]);
+        Attachment::factory()->create([
+            'user_id' => $user->id,
+            'attachmentable_type' => $failing->getMorphClass(),
+            'attachmentable_id' => $failing->id,
+            'path' => 'user/'.$user->id.'/locked.png',
+            'thumbnail_path' => null,
+        ]);
+        $disk = Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('exists')->andReturnTrue();
+        $disk->shouldReceive('delete')->andReturnFalse();
+        Storage::set('public', $disk);
+
+        Log::shouldReceive('channel')->once()->with('audit')->andReturnSelf();
+        Log::shouldReceive('info')->once()->with('論理削除済みユーザーの物理削除', [
+            'userId' => $user->id,
+            'completed' => false,
+            'articleIds' => [$deleted->id],
+            'inviteeIds' => [],
+            'failure' => 'user_id='.$user->id.': RuntimeException',
+        ]);
+        Log::shouldReceive('error')->zeroOrMoreTimes();
+
+        $this->artisan('app:purge-deleted-data')->assertFailed();
+
+        $this->assertDatabaseMissing('articles', ['id' => $deleted->id]);
+        $this->assertDatabaseHas('articles', ['id' => $failing->id]);
+        $this->assertDatabaseHas('users', ['id' => $user->id]);
+    }
+
     public function test_他のユーザーの記事に添付が付いているユーザーは飛ばし、他のユーザーは消す(): void
     {
         $blocked = $this->createTrashedUser(200);
@@ -189,18 +223,24 @@ class PurgeDeletedDataCommandTest extends TestCase
 
     public function test_他のユーザーのプロフィールや本文が添付を使っているユーザーは飛ばす(): void
     {
-        $avatarOwner = $this->createTrashedUser(200);
+        $avatarOwner = $this->createTrashedUser(400);
         $avatar = Attachment::factory()->create(['user_id' => $avatarOwner->id]);
         DB::table('profiles')->where('user_id', User::factory()->create()->id)->update(['data' => json_encode(['avatar' => $avatar->id])]);
 
-        $fileOwner = $this->createTrashedUser(200);
+        $fileOwner = $this->createTrashedUser(400);
         $file = Attachment::factory()->create(['user_id' => $fileOwner->id]);
         $othersArticle = Article::factory()->publish()->create();
         DB::table('articles')->where('id', $othersArticle->id)->update(['contents' => json_encode(['sections' => [['type' => 'image', 'id' => (string) $file->id]]])]);
 
+        $purgeable = $this->createTrashedUser(300);
+        config(['purge.max_users_per_run' => 1]);
+
         $this->artisan('app:purge-deleted-data')
             ->expectsOutputToContain('添付を使っているため消せないユーザー: '.$avatarOwner->id.', '.$fileOwner->id)
             ->assertSuccessful();
+
+        // 消せないユーザーが古い順の枠を占めず、後ろのユーザーが消える
+        $this->assertDatabaseMissing('users', ['id' => $purgeable->id]);
 
         $this->assertDatabaseHas('users', ['id' => $avatarOwner->id]);
         $this->assertDatabaseHas('users', ['id' => $fileOwner->id]);

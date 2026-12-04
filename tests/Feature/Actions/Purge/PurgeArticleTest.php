@@ -110,6 +110,26 @@ class PurgeArticleTest extends TestCase
         Storage::disk('public')->assertExists($trashedAttachment->path);
     }
 
+    public function test_付け替え先は論理削除済みの記事よりプロフィールを先にする(): void
+    {
+        $data = $this->createUserWithData();
+        [, $trashed] = $data['articles'];
+        $trashedAttachment = $data['attachments'][1];
+        $otherTrashed = Article::factory()->publish()->create(['user_id' => $data['user']->id]);
+        $otherTrashed->delete();
+        DB::table('articles')->where('id', $otherTrashed->id)->update(['contents' => json_encode(['thumbnail' => $trashedAttachment->id])]);
+        $profile = $data['user']->profile;
+        DB::table('profiles')->where('id', $profile->id)->update(['data' => json_encode(['avatar' => $trashedAttachment->id])]);
+
+        app(PurgeArticle::class)(Article::withTrashed()->findOrFail($trashed->id));
+
+        $this->assertDatabaseHas('attachments', [
+            'id' => $trashedAttachment->id,
+            'attachmentable_type' => $profile->getMorphClass(),
+            'attachmentable_id' => $profile->id,
+        ]);
+    }
+
     public function test_番号の一部が一致するだけの記事は使っているとみなさない(): void
     {
         $data = $this->createUserWithData();

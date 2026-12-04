@@ -182,12 +182,14 @@ class UserRepository
      * 物理削除の対象（指定日時より前に論理削除されたユーザー）を古い順に取得する。
      * 他のユーザーの記事・プロフィールに添付が付いているユーザーは、消すと他人のページが壊れるので除く
      *
+     * @param  list<int>  $exceptUserIds  ほかの理由で消せないユーザー（上限の枠を占め続けないよう、抽出の段階で除く）
      * @return Collection<int,User>
      */
-    public function findPurgeTargets(CarbonImmutable $deletedBefore, int $limit): Collection
+    public function findPurgeTargets(CarbonImmutable $deletedBefore, int $limit, array $exceptUserIds = []): Collection
     {
         return $this->model->onlyTrashed()
             ->where('deleted_at', '<', $deletedBefore)
+            ->whereNotIn('id', $exceptUserIds)
             ->whereNotExists(fn (Builder $builder) => $this->attachmentsOnOthersContent($builder))
             ->orderBy('deleted_at')
             ->orderBy('id')
@@ -198,14 +200,17 @@ class UserRepository
     /**
      * 猶予期間を過ぎているが、他のユーザーの記事・プロフィールに添付が付いているため物理削除できないユーザーのID
      *
+     * @param  list<int>  $alsoBlockedUserIds  ほかの理由で消せないユーザー（猶予期間を過ぎた論理削除済みのものだけを返す）
      * @return list<int>
      */
-    public function findBlockedPurgeTargetIds(CarbonImmutable $deletedBefore): array
+    public function findBlockedPurgeTargetIds(CarbonImmutable $deletedBefore, array $alsoBlockedUserIds = []): array
     {
         /** @var list<int> */
         return $this->model->onlyTrashed()
             ->where('deleted_at', '<', $deletedBefore)
-            ->whereExists(fn (Builder $builder) => $this->attachmentsOnOthersContent($builder))
+            ->where(fn ($query) => $query
+                ->whereExists(fn (Builder $builder) => $this->attachmentsOnOthersContent($builder))
+                ->orWhereIn('id', $alsoBlockedUserIds))
             ->orderBy('id')
             ->pluck('id')
             ->map(fn (mixed $id): int => (int) $id)

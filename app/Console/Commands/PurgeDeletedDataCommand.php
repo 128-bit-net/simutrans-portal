@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Actions\Purge\FindAttachmentReferrers;
 use App\Actions\Purge\PurgeArticle;
 use App\Actions\Purge\PurgeUser;
 use App\Models\Article;
@@ -66,6 +67,7 @@ class PurgeDeletedDataCommand extends Command
         ArticleRepository $articleRepository,
         PurgeUser $purgeUser,
         PurgeArticle $purgeArticle,
+        FindAttachmentReferrers $findAttachmentReferrers,
     ): int {
         $graceDays = (int) config('purge.grace_days');
         if ($graceDays < self::MIN_GRACE_DAYS) {
@@ -82,22 +84,13 @@ class PurgeDeletedDataCommand extends Command
         }
 
         $deletedBefore = CarbonImmutable::now()->subDays($graceDays);
-        $users = $userRepository->findPurgeTargets($deletedBefore, (int) config('purge.max_users_per_run'));
+        // 他のユーザーの記事・プロフィールに添付が付いている、または本文などで使われているユーザーは消すと他人のページが壊れる
+        $usedByOthers = $findAttachmentReferrers->findUsersUsedByOthers();
+        $users = $userRepository->findPurgeTargets($deletedBefore, (int) config('purge.max_users_per_run'), $usedByOthers);
         $articles = $articleRepository->findPurgeTargets($deletedBefore, (int) config('purge.max_articles_per_run'));
 
-        // 他のユーザーの記事・プロフィールに添付が付いている、または本文などで使われているユーザーは消すと他人のページが壊れる
-        $blockedUserIds = $userRepository->findBlockedPurgeTargetIds($deletedBefore);
-        $users = $users->reject(function (User $user) use ($purgeUser, &$blockedUserIds): bool {
-            if (! $purgeUser->isUsedByOthers($user)) {
-                return false;
-            }
-
-            $blockedUserIds[] = $user->id;
-
-            return true;
-        })->values();
+        $blockedUserIds = $userRepository->findBlockedPurgeTargetIds($deletedBefore, $usedByOthers);
         if ($blockedUserIds !== []) {
-            sort($blockedUserIds);
             $this->warn('他のユーザーの記事・プロフィールが添付を使っているため消せないユーザー: '.implode(', ', $blockedUserIds));
         }
 
@@ -133,6 +126,7 @@ class PurgeDeletedDataCommand extends Command
             count($this->purgedArticleIds),
             count($this->failures),
         ));
+        // 記事だけを消した分は、Discord への連投を避けて1回の実行につき1行にまとめる
         if ($this->purgedArticleIds !== [] || $this->articleFailures !== []) {
             $this->writeAuditLog('論理削除済み記事の物理削除', [
                 'articleIds' => $this->purgedArticleIds,
@@ -165,7 +159,7 @@ class PurgeDeletedDataCommand extends Command
             $this->partialUserIds[] = $user->id;
         }
 
-        // 1件ずつ書く。途中でプロセスが落とされても、そこまでに消したものは記録に残る
+        // ユーザー1件ごとに書く（例外で止まっても、そのユーザーで消した記事は残る。処理中にプロセスごと落とされた分は残らない）
         $this->writeAuditLog('論理削除済みユーザーの物理削除', [
             'userId' => $user->id,
             'completed' => $result?->completed === true,
