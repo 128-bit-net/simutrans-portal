@@ -13,11 +13,6 @@ use Exception;
 class FileInfoService
 {
     /**
-     * @var array<string, array<int, Extractor>>
-     */
-    private array $extractorCache = [];
-
-    /**
      * @param  Extractor[]  $extractors
      */
     public function __construct(
@@ -85,17 +80,12 @@ class FileInfoService
      */
     private function handleExtractors(string $filename, string $text, array $data): array
     {
-        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        // 対象かどうかはファイル名で決まる(readme)ため、拡張子ごとにはキャッシュしない
+        foreach ($this->extractors as $extractor) {
+            if (! $extractor->isTarget($filename)) {
+                continue;
+            }
 
-        // Cache extractors by extension
-        if (! isset($this->extractorCache[$ext])) {
-            $this->extractorCache[$ext] = array_filter(
-                $this->extractors,
-                fn (Extractor $e): bool => $e->isTarget($filename)
-            );
-        }
-
-        foreach ($this->extractorCache[$ext] as $extractor) {
             // Only process text for text extractors (performance optimization)
             $processedText = $extractor->isText() ? $this->handleText($text) : $text;
 

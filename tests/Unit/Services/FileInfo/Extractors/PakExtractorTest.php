@@ -21,6 +21,7 @@ class PakExtractorTest extends TestCase
 
         $this->assertFalse($sUT->isTarget('dummy'));
         $this->assertTrue($sUT->isTarget('dummy.pak'));
+        $this->assertTrue($sUT->isTarget('dummy.PAK'));
     }
 
     public function test_extract(): void

@@ -29,7 +29,7 @@ class PakExtractor implements Extractor
     #[\Override]
     public function isTarget(string $filename): bool
     {
-        return str_ends_with($filename, '.pak');
+        return str_ends_with(strtolower($filename), '.pak');
     }
 
     /**

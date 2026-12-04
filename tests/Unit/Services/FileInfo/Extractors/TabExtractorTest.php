@@ -21,6 +21,7 @@ class TabExtractorTest extends TestCase
 
         $this->assertFalse($sUT->isTarget('dummy'));
         $this->assertTrue($sUT->isTarget('dummy.tab'));
+        $this->assertTrue($sUT->isTarget('dummy.TAB'));
     }
 
     public function test_extract(): void

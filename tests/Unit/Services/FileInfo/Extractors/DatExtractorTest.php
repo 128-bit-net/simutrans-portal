@@ -21,6 +21,7 @@ class DatExtractorTest extends TestCase
 
         $this->assertFalse($sUT->isTarget('dummy'));
         $this->assertTrue($sUT->isTarget('dummy.dat'));
+        $this->assertTrue($sUT->isTarget('dummy.DAT'));
     }
 
     public function test_extract(): void

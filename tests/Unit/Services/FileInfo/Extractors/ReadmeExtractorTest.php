@@ -21,6 +21,7 @@ class ReadmeExtractorTest extends TestCase
 
         $this->assertFalse($sUT->isTarget('dummy.txt'));
         $this->assertTrue($sUT->isTarget('readme.txt'));
+        $this->assertTrue($sUT->isTarget('README.TXT'));
     }
 
     public function test_extract(): void
