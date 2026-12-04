@@ -30,6 +30,20 @@ class TextServiceTest extends TestCase
         $this->assertSame('dummy', $result);
     }
 
+    public function test_encoding_cp932_vendor_characters(): void
+    {
+        $text = '①SKSタウルスセット';
+        $result = $this->getSUT()->encoding(mb_convert_encoding($text, 'CP932', 'UTF-8'));
+        $this->assertSame($text, $result);
+    }
+
+    public function test_encoding_utf16_with_bom(): void
+    {
+        $text = 'タウルスセット';
+        $result = $this->getSUT()->encoding("\xFF\xFE".mb_convert_encoding($text, 'UTF-16LE', 'UTF-8'));
+        $this->assertSame($text, $result);
+    }
+
     private function getSUT(): TextService
     {
         return app(TextService::class);

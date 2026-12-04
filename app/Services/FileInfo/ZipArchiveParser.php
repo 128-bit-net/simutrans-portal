@@ -13,6 +13,7 @@ class ZipArchiveParser
 {
     public function __construct(
         private ZipArchive $zipArchive,
+        private TextService $textService = new TextService,
     ) {}
 
     /**
@@ -104,6 +105,11 @@ class ZipArchiveParser
         // Fast path: Check if already valid UTF-8
         if (mb_check_encoding($str, 'UTF-8')) {
             return $str;
+        }
+
+        $converted = $this->textService->convertUtf16OrCp932($str);
+        if ($converted !== null) {
+            return $converted;
         }
 
         // Limited encoding detection (most common in Simutrans addons)
