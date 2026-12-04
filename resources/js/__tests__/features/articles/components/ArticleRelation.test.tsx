@@ -15,10 +15,10 @@ const rows = () =>
   });
 
 describe("記事詳細の関連記事", () => {
-  it("相互の関連は1件にまとめ、向きを矢印で示す", () => {
+  it("相互の関連は1件にまとめ、向きを矢印で示して相互・→・←の順に並べる", () => {
     render(
       <ArticleRelation
-        articles={[a, b]}
+        articles={[b, a]}
         relatedArticles={[c, { ...a }]}
         preview={false}
       />

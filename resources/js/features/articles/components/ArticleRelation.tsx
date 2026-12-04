@@ -15,7 +15,7 @@ const directions = {
   from: { mark: "←", label: "この記事へ関連付け" },
 } as const;
 
-/** 相互の関連は1件にまとめ、関連付けた記事の後ろに、関連付けられただけの記事を並べる */
+/** 相互の関連は1件にまとめ、相互・この記事から・この記事への順に並べる */
 const mergeRelations = (
   articles: Article.Relational[],
   relatedArticles: Article.Relational[]
@@ -23,11 +23,12 @@ const mergeRelations = (
   const outgoingIds = new Set(articles.map((a) => a.id));
   const incomingIds = new Set(relatedArticles.map((a) => a.id));
 
+  const both = articles.filter((article) => incomingIds.has(article.id));
+  const to = articles.filter((article) => !incomingIds.has(article.id));
+
   return [
-    ...articles.map((article) => ({
-      article,
-      direction: incomingIds.has(article.id) ? directions.both : directions.to,
-    })),
+    ...both.map((article) => ({ article, direction: directions.both })),
+    ...to.map((article) => ({ article, direction: directions.to })),
     ...relatedArticles
       .filter((article) => !outgoingIds.has(article.id))
       .map((article) => ({ article, direction: directions.from })),
