@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Controllers\Pages\Article;
 
+use App\Enums\ArticleStatus;
 use App\Events\ArticleShown;
 use App\Models\Article;
 use App\Models\Attachment;
@@ -43,6 +44,35 @@ class ShowControllerTest extends TestCase
         $this->assertSame($disk->url('thumbnails/photo_thumb.webp'), $attachments[$image->id]['thumbnail']);
         // アドオンのファイルは直接の URL を出さない（ダウンロードは計測と回数制限を通す）
         $this->assertArrayNotHasKey('url', $attachments[$file->id]);
+    }
+
+    public function test_show_関連記事は両方向とも公開中の記事だけを返す(): void
+    {
+        $article = Article::factory()->publish()->create();
+        $hiddenStatuses = array_filter(
+            ArticleStatus::cases(),
+            fn (ArticleStatus $status): bool => $status !== ArticleStatus::Publish
+        );
+        // この記事から関連付けた記事
+        $publishedTo = Article::factory()->publish()->create();
+        $article->articles()->attach($publishedTo);
+        // この記事を関連付けた記事
+        $publishedFrom = Article::factory()->publish()->create();
+        $publishedFrom->articles()->attach($article);
+
+        foreach ($hiddenStatuses as $hiddenStatus) {
+            $article->articles()->attach(Article::factory()->create(['status' => $hiddenStatus]));
+            Article::factory()->create(['status' => $hiddenStatus])->articles()->attach($article);
+        }
+
+        $testResponse = $this->getJson(route('articles.show', [
+            'userIdOrNickname' => $article->user_id,
+            'articleSlug' => $article->slug,
+        ]));
+
+        $testResponse->assertOk();
+        $this->assertSame([$publishedTo->id], $testResponse->json('articles.*.id'));
+        $this->assertSame([$publishedFrom->id], $testResponse->json('relatedArticles.*.id'));
     }
 
     public function test_show_持ち主の閲覧は閲覧数に数えない(): void

@@ -15,6 +15,7 @@ use App\Services\Front\PublicArticleSnapshot;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -38,7 +39,11 @@ class FrontArticleRepository
         $this->wherePublished($query);
         $this->orderByLatest($query);
 
-        $query->with('categories', 'tags', 'attachments.fileInfo', 'user.profile.attachments', 'articles.user', 'relatedArticles.user');
+        // 関連記事は両方向とも公開中だけを読み込む（下書き・非公開などのタイトルを出さない）
+        $onlyPublished = fn (Relation $relation) => $relation->where('articles.status', ArticleStatus::Publish);
+
+        $query->with('categories', 'tags', 'attachments.fileInfo', 'user.profile.attachments')
+            ->with(['articles' => $onlyPublished, 'relatedArticles' => $onlyPublished]);
 
         if (is_numeric($userIdOrNickname)) {
             $query->where('articles.user_id', $userIdOrNickname);
