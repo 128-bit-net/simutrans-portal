@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Services\FileInfo;
 
 use App\Models\Attachment;
+use App\Models\Attachment\FileInfo;
 use App\Repositories\Attachment\FileInfoRepository;
 use App\Services\FileInfo\FileInfoService;
 use App\Services\FileInfo\TextService;
@@ -35,6 +36,9 @@ class ZipArchiveParserTest extends TestCase
             ['max_entry_bytes', 3, ['a.txt' => 'aaaa']],
             ['max_total_bytes', 7, ['a.txt' => 'aaaa', 'b.txt' => 'bbbb']],
             ['max_entries', 1, ['a.txt' => '', 'b.txt' => '']],
+            // 解析しないMacの管理ファイルも上限には数える
+            ['max_total_bytes', 7, ['a.txt' => 'aaaa', '__MACOSX/._a.txt' => 'bbbb']],
+            ['max_entries', 1, ['a.txt' => '', '__MACOSX/._a.txt' => '']],
         ] as [$key, $limit, $files]) {
             config(['fileinfo.zip.max_entry_bytes' => 64, 'fileinfo.zip.max_total_bytes' => 256, 'fileinfo.zip.max_entries' => 10]);
             config(['fileinfo.zip.'.$key => $limit]);
@@ -407,6 +411,65 @@ class ZipArchiveParserTest extends TestCase
             $result = $this->parseSingleFile('readme.txt', $bom.mb_convert_encoding($text, $encoding, 'UTF-8'));
 
             $this->assertSame(['readme.txt' => $text], $result, $encoding);
+        }
+    }
+
+    /**
+     * Macで作ったzipの管理ファイル(AppleDouble)は、拡張子が解析対象でも保存しない。
+     */
+    public function test_mac_metadata_entries_are_not_saved(): void
+    {
+        // AppleDoubleのヘッダーとリソースフォーク(改行を含むためtab・datとしても読めてしまう)
+        $appleDouble = "\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X        ".str_repeat("\x00", 32)."\n name=garbage\nvalue\n";
+        $path = $this->createTempZip([
+            'foo/readme.txt' => 'Hello',
+            'foo/foo.dat' => "obj=building\nname=foo\nlevel=1\n",
+            'foo/ja.tab' => "foo\nフー\n",
+            '__MACOSX/foo/._readme.txt' => $appleDouble,
+            '__MACOSX/foo/._foo.dat' => $appleDouble,
+            '__MACOSX/foo/._ja.tab' => $appleDouble,
+            '__MACOSX/foo/readme.txt' => $appleDouble,
+            'foo/._readme.txt' => $appleDouble,
+            '._foo.dat' => $appleDouble,
+        ]);
+
+        try {
+            $attachment = \Mockery::mock(Attachment::class);
+            $attachment->shouldReceive('getAttribute')->with('full_path')->andReturn($path);
+            $attachment->shouldReceive('getAttribute')->with('id')->andReturn(1);
+
+            $saved = null;
+            $this->mock(FileInfoRepository::class, function (MockInterface $mock) use (&$saved): void {
+                $mock->shouldReceive('updateOrCreate')->once()->andReturnUsing(
+                    function (array $search, array $values) use (&$saved): FileInfo {
+                        $saved = $values['data'];
+
+                        return new FileInfo;
+                    }
+                );
+            });
+
+            app(FileInfoService::class)->updateOrCreateFromZip($attachment);
+
+            $this->assertSame([
+                'readmes' => ['foo/readme.txt' => ['Hello']],
+                'dats' => ['foo/foo.dat' => ['foo']],
+                'tabs' => ['foo/ja.tab' => ['foo' => 'フー']],
+            ], $saved);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    /**
+     * 名前が似ているだけのファイルは解析対象に残す。
+     */
+    public function test_names_resembling_mac_metadata_are_still_parsed(): void
+    {
+        $names = ['__MACOSX.txt', 'my__MACOSX/readme.txt', 'foo._bar.txt', '._dir/readme.txt', '_readme.txt'];
+
+        foreach ($names as $name) {
+            $this->assertSame([$name => 'content'], $this->parseSingleFile($name, 'content'), $name);
         }
     }
 
