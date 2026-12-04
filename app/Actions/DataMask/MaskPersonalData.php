@@ -80,6 +80,11 @@ class MaskPersonalData
             return sprintf('接続先ホストが %s の DB でのみ実行できます。', implode(' / ', self::ALLOWED_HOSTS));
         }
 
+        // ソケットを指定すると host を無視して接続するので、上の判定が効かない
+        if (! in_array(DB::connection()->getConfig('unix_socket'), [null, ''], true)) {
+            return 'ソケット接続（DB_SOCKET）の DB では実行できません。';
+        }
+
         return null;
     }
 

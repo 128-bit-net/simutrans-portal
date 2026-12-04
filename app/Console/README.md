@@ -170,7 +170,9 @@ php artisan app:mask-personal-data
 **実行条件**（満たさなければ何も変えずに失敗する）:
 
 - 起動時の環境と `APP_ENV` の設定値の両方が `local` か `testing`
-- 接続先の DB ホストが `127.0.0.1`・`localhost`・`::1` のいずれか
+- 接続先の DB ホストが `127.0.0.1`・`localhost`・`::1` のいずれかで、ソケット（`DB_SOCKET`）を指定していない
+
+SSH トンネルなどで手元のポートを本番 DB につないでいると、このチェックでは見分けられない。確認に表示される対象 DB を確かめること。
 
 **内容**:
 
@@ -179,7 +181,7 @@ php artisan app:mask-personal-data
 - `article_closure_batches.last_error` を空にする
 - `personal_access_tokens`・`password_resets`・`sessions`・`oauth_tokens`・`login_histories`・`jobs`・`failed_jobs`・`cache`・`cache_locks` の全行を削除する
 
-**残るもの**: ユーザー名・表示名、プロフィール、記事（下書き・非公開を含む）、マイリスト（非公開を含む）、添付ファイルなど利用者の投稿内容。
+**残るもの**: ユーザー名・表示名、プロフィール、記事（下書き・非公開を含む。検索用の本文も残る）、マイリスト（非公開を含む）、添付ファイルなど利用者の投稿内容。
 マスク後の DB も外部に渡さないこと。
 
 テーブルを追加したら、`MaskPersonalData` で処理するか、テストの残すテーブル一覧に加える（どちらもしないとテストが失敗する）。

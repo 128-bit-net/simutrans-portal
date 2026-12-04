@@ -185,15 +185,32 @@ class MaskPersonalDataCommandTest extends TestCase
         $this->assertNull(app(MaskPersonalData::class)->refusalReason());
     }
 
-    public function test_refuses_remote_database_host(): void
+    /**
+     * @return array<string, array{array<string, string>, string}>
+     */
+    public static function refusedConnections(): array
+    {
+        return [
+            'リモートのホスト' => [['host' => 'db.example.com'], '接続先ホストが 127.0.0.1 / localhost / ::1 の DB でのみ実行できます。'],
+            'ソケット指定' => [['unix_socket' => '/tmp/mysql.sock'], 'ソケット接続（DB_SOCKET）の DB では実行できません。'],
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $overrides
+     */
+    #[DataProvider('refusedConnections')]
+    public function test_refuses_other_database_connections(array $overrides, string $message): void
     {
         $default = DB::getDefaultConnection();
-        config(['database.connections.remote' => [...config("database.connections.{$default}"), 'host' => 'db.example.com']]);
-        DB::setDefaultConnection('remote');
+        config(['database.connections.refused' => [...config("database.connections.{$default}"), ...$overrides]]);
+        DB::setDefaultConnection('refused');
 
         try {
+            // 接続する前に拒否するので、存在しない接続先でもエラーにならない
+            $this->assertSame($message, app(MaskPersonalData::class)->refusalReason());
             $this->artisan(self::COMMAND, ['--force' => true])
-                ->expectsOutput('接続先ホストが 127.0.0.1 / localhost / ::1 の DB でのみ実行できます。')
+                ->expectsOutput($message)
                 ->assertFailed();
         } finally {
             DB::setDefaultConnection($default);
@@ -204,13 +221,16 @@ class MaskPersonalDataCommandTest extends TestCase
     {
         $user = $this->createSensitiveUser();
         $this->app['env'] = 'production';
+        $message = null;
 
         try {
             app(MaskPersonalData::class)();
-            $this->fail('例外が発生しませんでした。');
-        } catch (RuntimeException) {
-            $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => $user->email]);
+        } catch (RuntimeException $runtimeException) {
+            $message = $runtimeException->getMessage();
         }
+
+        $this->assertSame('local / testing 環境でのみ実行できます。', $message);
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => $user->email]);
     }
 
     /**
