@@ -8,109 +8,89 @@ Artisanカスタムコマンドを配置します。
 Console/
 ├── Commands/
 │   ├── Article/
-│   │   ├── CheckDeadLinkCommand.php      # デッドリンクチェック
-│   │   ├── ConvertCommand.php            # pak変換
-│   │   └── UpdateSearchIndexCommand.php  # 検索インデックス更新
+│   │   ├── CheckDeadLink.php                  # リンク切れチェック
+│   │   ├── PublishReservation.php             # 予約投稿の公開
+│   │   ├── RefreshArticlePopularities.php     # 人気順の順位を作り直す
+│   │   └── RefreshPublicArticleSnapshot.php   # 新着・お知らせの表示データ生成
 │   ├── Attachment/
-│   │   ├── GenerateThumbnailsCommand.php # サムネイル一括生成
-│   │   └── StripImageMetadataCommand.php # 画像の撮影情報を一括除去
-│   ├── LangJsonExportCommand.php         # 翻訳JSONエクスポート
-│   ├── MaskPersonalDataCommand.php       # 検証用DBの個人情報マスク
-│   ├── MFASetupAutoRecovery.php          # 2FA自動リカバリ
-│   └── RemoveUnusedTagsCommand.php       # 未使用タグ削除
-└── Kernel.php                            # コマンドカーネル
+│   │   ├── GenerateThumbnailsCommand.php      # サムネイル一括生成
+│   │   ├── ReparsePakFilesCommand.php         # pak・zipの再解析
+│   │   └── StripImageMetadataCommand.php      # 画像の撮影情報を一括除去
+│   ├── Backup/
+│   │   ├── MonitorUploadBackupsCommand.php    # アップロード同期の停滞を通知
+│   │   ├── ReportSyncUploadsDigestCommand.php # 同期の前日分を通知
+│   │   └── SyncUserUploadsCommand.php         # アップロードファイルの同期
+│   ├── Sns/
+│   │   └── XDailyDigestCommand.php            # Xへの集約投稿
+│   ├── ArticleClosureNotifications.php        # 記事の非公開化の通知
+│   ├── LangJsonExportCommand.php              # 翻訳JSONエクスポート
+│   ├── MaskPersonalDataCommand.php            # 検証用DBの個人情報マスク
+│   ├── MFASetupAutoRecovery.php               # 未完了の2FA設定を回復
+│   └── RemoveUnusedTagsCommand.php            # 未使用タグ削除
+└── Kernel.php                                 # コマンドカーネルとスケジュール
 ```
 
 ## コマンド一覧
 
-### Article/CheckDeadLinkCommand
+定期実行の時刻と条件は `Kernel.php` の `schedule()` を参照してください。
 
-デッドリンクをチェックします。
+### Article/CheckDeadLink
 
-```bash
-php artisan article:check-dead-links
-```
-
-**機能**:
-
-- 記事内のURLをチェック
-- HTTPステータスコードを確認
-- 404等のエラーをDB記録
-- デッドリンク件数をカウント
-
-**スケジュール**: 毎日実行（`console.php`）
-
-**実装**:
-
-```php
-protected $signature = 'article:check-dead-links';
-protected $description = '記事内のリンク切れをチェックします';
-
-public function handle(CheckDeadLink $checkDeadLink): int
-{
-    $this->info('デッドリンクチェックを開始します...');
-
-    Article::cursor()->each(function (Article $article) use ($checkDeadLink) {
-        ($checkDeadLink)($article);
-    });
-
-    $this->info('完了しました');
-    return self::SUCCESS;
-}
-```
-
-### Article/ConvertCommand
-
-pak変換を実行します（Simutrans特有の処理）。
+公開中のアドオン紹介記事の掲載先のリンク切れを確認します。リンク切れチェックを除外した記事と、無視リストに当たる URL は対象外です。
+リンク切れが 3 回続いた記事は非公開にします。毎日実行します。
 
 ```bash
-php artisan article:convert {article}
+php artisan check:deadlink
 ```
 
-**機能**:
+### Article/PublishReservation
 
-- `.dat`ファイル → `.pak`ファイルへ変換
-- makeobj コマンド実行
-- 変換結果を添付ファイルとして保存
-
-### Article/UpdateSearchIndexCommand
-
-記事の検索インデックスを更新します。
+公開日時を過ぎた予約投稿を公開します。毎分の指定です（本番の cron は 2 分周期）。
 
 ```bash
-php artisan article:update-search-index
+php artisan article:publish-reservation
 ```
 
-**機能**:
+### Article/RefreshArticlePopularities
 
-- 全記事のタイトル・本文を解析
-- 検索用インデックステーブルに保存
-- 全文検索のパフォーマンス向上
+一覧の人気順の順位を作り直します。毎時実行します。詳しくは[一覧の人気順](#一覧の人気順)を参照してください。
 
-**スケジュール**: 1時間毎に実行
+```bash
+php artisan article:refresh-article-popularities
+```
+
+### Article/RefreshPublicArticleSnapshot
+
+新着・お知らせと件数の表示データを生成します。10 分ごとに実行します。詳しくは[新着・お知らせのスナップショット](#新着お知らせのスナップショット)を参照してください。
+
+```bash
+php artisan article:refresh-public-snapshot
+```
+
+### ArticleClosureNotifications
+
+記事の非公開化を知らせるまとめ通知の、未完了分の再開・状態の確認・再送を行います。`--recover` 付きで 2 分ごとに実行します。
+
+```bash
+# 未完了の実行と送信待ちを再開する
+php artisan article:closure-notifications --recover
+
+# 直近の送信状態を表示する
+php artisan article:closure-notifications --status
+
+# 失敗・結果不明のバッチを指定して再送する（結果不明のものは二重に届くことがある）
+php artisan article:closure-notifications --retry={バッチID}
+```
 
 ### Attachment/GenerateThumbnailsCommand
 
 アップロード済み画像のサムネイルを一括生成します。
-
-```bash
-php artisan attachment:generate-thumbnails
-```
 
 **オプション**:
 
 - `--force`: サムネイルが既に存在する場合も再生成
 - `--limit=N`: 処理する件数の上限を指定
 - `--sync`: キューを使わず同期実行
-
-**機能**:
-
-- 画像タイプの添付ファイルを取得
-- サムネイルが未生成のものを対象（`--force`で全件）
-- `JobGenerateThumbnail`をキューにディスパッチ（`--sync`で同期実行）
-- プログレスバーで進捗表示
-
-**使用例**:
 
 ```bash
 # サムネイル未生成の画像を処理
@@ -121,6 +101,21 @@ php artisan attachment:generate-thumbnails --force --limit=100
 
 # 同期実行（キューワーカー不要）
 php artisan attachment:generate-thumbnails --sync
+```
+
+### Attachment/ReparsePakFilesCommand
+
+pak・zip の添付ファイルを解析し直して、メタデータを取り出します。
+
+**引数・オプション**:
+
+- `id`: 対象の添付ファイルID（省略すると全件）
+- `--limit=N`: 処理する件数の上限を指定
+- `--max-size=N`: 対象にするファイルサイズの上限（MB。既定は 500、0 は無制限）
+- `--sync`: キューを使わず同期実行
+
+```bash
+php artisan attachment:reparse-pak-files
 ```
 
 ### Attachment/StripImageMetadataCommand
@@ -139,21 +134,28 @@ php artisan attachment:strip-image-metadata --execute
 - 戻すときは退避先の中身を `storage/app/public/` へ上書きコピーします。
 - `backup:sync-uploads` の同期先にあるファイルも、次回の同期で書き換え後の内容になります。
 
+### Backup
+
+ユーザーアップロードファイルのバックアップ用です。
+
+| コマンド                            | 内容                                                             | 定期実行 |
+| ----------------------------------- | ---------------------------------------------------------------- | -------- |
+| `backup:sync-uploads`               | アップロードファイルを rclone で Dropbox・ローカルへ差分同期する | 毎分     |
+| `backup:monitor-uploads`            | 保存先ごとに 6 時間以上同期が完了していなければ通知する          | 毎時     |
+| `backup:report-sync-uploads-digest` | 前日分の転送件数・エラー件数を Discord へ通知する                | 毎日     |
+
+DB のバックアップ（`backup:run`・`backup:clean`）は `spatie/laravel-backup` のコマンドです。
+
 ### LangJsonExportCommand
 
-翻訳JSON（`lang/ja.json`）をエクスポートします。
+`lang/{ロケール}/*.php` の翻訳を、フロントエンド用の `resources/js/utils/{ロケール}.json` に書き出します。
 
 ```bash
-php artisan lang:export
+php artisan lang:export-json
+
+# 対象のロケールを指定する（カンマ区切り、既定は ja）
+php artisan lang:export-json --locales=ja,en
 ```
-
-**機能**:
-
-- Bladeテンプレート内の `__()` 関数をスキャン
-- 翻訳キーを抽出
-- `lang/ja.json` に出力
-
-**用途**: 翻訳の漏れをチェック
 
 ### MaskPersonalDataCommand
 
@@ -188,31 +190,28 @@ SSH トンネルなどで手元のポートを本番 DB につないでいると
 
 ### MFASetupAutoRecovery
 
-2FA（多要素認証）の自動リカバリを設定します。
+2 要素認証の設定を始めて確認を終えていないユーザー（15 分以上経過）の設定を取り消し、通知します。毎時実行します。
 
 ```bash
-php artisan mfa:setup-auto-recovery
+php artisan app:mfa-setup-auto-recovery
 ```
-
-**機能**:
-
-- 2FA設定済みユーザーにリカバリコードを生成
-- メールで通知
-- セキュリティ強化
 
 ### RemoveUnusedTagsCommand
 
-未使用タグを削除します。
+どの記事にも付いていないタグ（最終更新から 3 日を超えたもの）を削除します。確認は出ません。毎日実行します。
 
 ```bash
-php artisan tags:remove-unused
+php artisan app:remove-unused-tags
 ```
 
-**機能**:
+### Sns/XDailyDigestCommand
 
-- 記事に紐づいていないタグを検出
-- 確認後に削除
-- タグデータの整理
+前回の成功以降に公開・更新した記事を、X へまとめて投稿します。毎週月・木の 21:30（JST）に実行します。
+経緯は [ADR-0005](../../docs/adr/0005-x-daily-digest-notifications.md) を参照してください。
+
+```bash
+php artisan sns:x-daily-digest
+```
 
 ## コマンド実装パターン
 
@@ -333,30 +332,22 @@ $this->table(
 
 ## スケジュール実行
 
-`routes/console.php` でスケジュール登録します。
+`app/Console/Kernel.php` の `schedule()` に登録します。
 
 ```php
-use Illuminate\Support\Facades\Schedule;
-
-// 毎日午前2時に実行
-Schedule::command('article:check-dead-links')->dailyAt('02:00');
-
-// 1時間毎に実行
-Schedule::command('article:update-search-index')->hourly();
-
-// 毎週月曜日に実行
-Schedule::command('tags:remove-unused')->weekly();
-
-// 毎月1日に実行
-Schedule::command('backup:clean')->monthly();
+$schedule->command('check:deadlink')->dailyAt('10:00')
+    ->withoutOverlapping()
+    ->appendOutputTo($output);
 ```
+
+出力は `storage/logs/schedule-{日付}.log` に追記します。
 
 ### cron設定
 
-サーバーのcrontabに追加:
+サーバーの cron から `schedule:run` を呼びます。本番はサーバー都合で 2 分周期のため、時刻は偶数分に合わせます。
 
 ```bash
-* * * * * cd /path/to/project && php artisan schedule:run >> /dev/null 2>&1
+*/2 * * * * cd /path/to/project && php artisan schedule:run >> /dev/null 2>&1
 ```
 
 ### スケジュール確認
@@ -365,7 +356,7 @@ Schedule::command('backup:clean')->monthly();
 # 登録されているスケジュール一覧
 php artisan schedule:list
 
-# 次回実行時刻を確認
+# 手元でスケジュールを動かし続ける
 php artisan schedule:work
 ```
 
@@ -466,46 +457,21 @@ php artisan article:refresh-article-popularities
 
 ## テスト
 
-コマンドのテストは `tests/Feature/Console/` に配置します。
+コマンドのテストは `tests/Feature/Console/Commands/` に配置します。
 
 ```php
-use Illuminate\Support\Facades\Artisan;
-
-class CheckDeadLinkCommandTest extends TestCase
+public function test_missing_locale_reports_warning_without_exporting(): void
 {
-    public function test_command_runs_successfully(): void
-    {
-        $article = Article::factory()->create([
-            'contents' => [
-                ['type' => 'text', 'text' => 'https://example.com'],
-            ],
-        ]);
-
-        $exitCode = Artisan::call('article:check-dead-links');
-
-        $this->assertEquals(0, $exitCode);
-        $this->assertDatabaseHas('article_link_check_histories', [
-            'article_id' => $article->id,
-        ]);
-    }
+    $this->artisan('lang:export-json', ['--locales' => 'nonexistent-test-locale'])
+        ->expectsOutput("⚠️  Locale 'nonexistent-test-locale' not found in resources/lang/")
+        ->assertSuccessful();
 }
 ```
 
 ## キューとの連携
 
-長時間実行するコマンドはキューにディスパッチします。
-
-```php
-public function handle(): int
-{
-    Article::cursor()->each(function (Article $article) {
-        CheckDeadLinkJob::dispatch($article);
-    });
-
-    $this->info('ジョブをキューに投入しました');
-    return self::SUCCESS;
-}
-```
+時間のかかる処理はジョブにしてディスパッチします（例: `attachment:generate-thumbnails` は `JobGenerateThumbnail` を投入します）。
+本番は常駐ワーカーを置かず、スケジュールから `queue:work --stop-when-empty` を呼びます。
 
 ```bash
 # キューワーカー起動
@@ -519,7 +485,7 @@ php artisan queue:work --queue=high,default
 
 ### ✅ 推奨
 
-- コマンド名は `名詞:動詞` 形式（`article:check`, `tags:remove`）
+- コマンド名は `分類:内容` 形式（`article:publish-reservation`, `app:remove-unused-tags`）
 - `handle()` の戻り値は `self::SUCCESS` または `self::FAILURE`
 - 処理の進捗を表示（`$this->info()`, プログレスバー）
 - 長時間実行はキューを使用
