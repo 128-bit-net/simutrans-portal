@@ -36,6 +36,9 @@ class ZipArchiveParserTest extends TestCase
             ['max_entry_bytes', 3, ['a.txt' => 'aaaa']],
             ['max_total_bytes', 7, ['a.txt' => 'aaaa', 'b.txt' => 'bbbb']],
             ['max_entries', 1, ['a.txt' => '', 'b.txt' => '']],
+            // 解析しないMacの管理ファイルも上限には数える
+            ['max_total_bytes', 7, ['a.txt' => 'aaaa', '__MACOSX/._a.txt' => 'bbbb']],
+            ['max_entries', 1, ['a.txt' => '', '__MACOSX/._a.txt' => '']],
         ] as [$key, $limit, $files]) {
             config(['fileinfo.zip.max_entry_bytes' => 64, 'fileinfo.zip.max_total_bytes' => 256, 'fileinfo.zip.max_entries' => 10]);
             config(['fileinfo.zip.'.$key => $limit]);
