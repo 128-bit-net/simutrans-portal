@@ -25,6 +25,17 @@ use Illuminate\Support\Str;
 trait BuildsPurgeFixtures
 {
     /**
+     * 種類ごとに ID の値をずらす。ユーザー・記事・添付・マイリストの ID が同じ値だと、取り違えてもテストで見つからない
+     */
+    private function shiftIds(): void
+    {
+        $filler = User::factory()->create();
+        Article::factory()->count(7)->create(['user_id' => $filler->id]);
+        Attachment::factory()->count(13)->create(['user_id' => $filler->id]);
+        MyList::factory()->count(3)->create(['user_id' => $filler->id]);
+    }
+
+    /**
      * @return array{user: User, invitee: User, articles: list<Article>, attachments: list<Attachment>, files: list<string>, localFiles: list<string>, mylist: MyList, tag: Tag}
      */
     private function createUserWithData(): array

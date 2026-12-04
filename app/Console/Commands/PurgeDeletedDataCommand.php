@@ -12,7 +12,9 @@ use App\Repositories\ArticleRepository;
 use App\Repositories\UserRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -48,21 +50,16 @@ class PurgeDeletedDataCommand extends Command
     private array $purgedArticleIds = [];
 
     /**
-     * @var array<int, list<int>>
-     */
-    private array $userArticleIds = [];
-
-    /**
-     * @var array<int, list<int>>
-     */
-    private array $inviteeIds = [];
-
-    /**
-     * 失敗した対象と例外のクラス名。SQL の例外はメッセージにメールアドレスなどの値が入るため、監査ログにはメッセージを書かない（詳細は report() のエラーログ）
+     * 失敗した対象と例外のクラス名。SQL の例外はメッセージにメールアドレスなどの値が入るため、監査ログにはメッセージを書かない
      *
      * @var list<string>
      */
     private array $failures = [];
+
+    /**
+     * @var list<string>
+     */
+    private array $articleFailures = [];
 
     public function handle(
         UserRepository $userRepository,
@@ -88,9 +85,20 @@ class PurgeDeletedDataCommand extends Command
         $users = $userRepository->findPurgeTargets($deletedBefore, (int) config('purge.max_users_per_run'));
         $articles = $articleRepository->findPurgeTargets($deletedBefore, (int) config('purge.max_articles_per_run'));
 
+        // 他のユーザーの記事・プロフィールに添付が付いている、または本文などで使われているユーザーは消すと他人のページが壊れる
         $blockedUserIds = $userRepository->findBlockedPurgeTargetIds($deletedBefore);
+        $users = $users->reject(function (User $user) use ($purgeUser, &$blockedUserIds): bool {
+            if (! $purgeUser->isUsedByOthers($user)) {
+                return false;
+            }
+
+            $blockedUserIds[] = $user->id;
+
+            return true;
+        })->values();
         if ($blockedUserIds !== []) {
-            $this->warn('他のユーザーの記事・プロフィールに添付が付いているため消せないユーザー: '.implode(', ', $blockedUserIds));
+            sort($blockedUserIds);
+            $this->warn('他のユーザーの記事・プロフィールが添付を使っているため消せないユーザー: '.implode(', ', $blockedUserIds));
         }
 
         if ($dryRun) {
@@ -125,7 +133,12 @@ class PurgeDeletedDataCommand extends Command
             count($this->purgedArticleIds),
             count($this->failures),
         ));
-        $this->writeAuditLog();
+        if ($this->purgedArticleIds !== [] || $this->articleFailures !== []) {
+            $this->writeAuditLog('論理削除済み記事の物理削除', [
+                'articleIds' => $this->purgedArticleIds,
+                'failures' => $this->articleFailures,
+            ]);
+        }
 
         return $this->failures === [] ? self::SUCCESS : self::FAILURE;
     }
@@ -135,29 +148,31 @@ class PurgeDeletedDataCommand extends Command
      */
     private function purgeUser(PurgeUser $purgeUser, User $user, \Closure $hasTime): void
     {
+        $articleIds = [];
+        $result = null;
+        $failure = null;
         try {
-            $result = $purgeUser($user, $hasTime);
+            $result = $purgeUser($user, $hasTime, function (int $articleId) use (&$articleIds): void {
+                $articleIds[] = $articleId;
+            });
         } catch (Throwable $throwable) {
-            report($throwable);
-            $this->failures[] = sprintf('user_id=%d: %s', $user->id, $throwable::class);
-            $this->error(end($this->failures));
-
-            return;
+            $failure = $this->recordFailure('user_id='.$user->id, $throwable);
         }
 
-        if ($result->articleIds !== []) {
-            $this->userArticleIds[$user->id] = $result->articleIds;
-        }
-
-        if ($result->inviteeIds !== []) {
-            $this->inviteeIds[$user->id] = $result->inviteeIds;
-        }
-
-        if ($result->completed) {
+        if ($result?->completed === true) {
             $this->purgedUserIds[] = $user->id;
-        } else {
+        } elseif ($result !== null || $articleIds !== []) {
             $this->partialUserIds[] = $user->id;
         }
+
+        // 1件ずつ書く。途中でプロセスが落とされても、そこまでに消したものは記録に残る
+        $this->writeAuditLog('論理削除済みユーザーの物理削除', [
+            'userId' => $user->id,
+            'completed' => $result?->completed === true,
+            'articleIds' => $articleIds,
+            'inviteeIds' => $result->inviteeIds ?? [],
+            'failure' => $failure,
+        ]);
     }
 
     private function purgeArticle(PurgeArticle $purgeArticle, Article $article): void
@@ -166,10 +181,24 @@ class PurgeDeletedDataCommand extends Command
             $purgeArticle($article);
             $this->purgedArticleIds[] = $article->id;
         } catch (Throwable $throwable) {
-            report($throwable);
-            $this->failures[] = sprintf('article_id=%d: %s', $article->id, $throwable::class);
-            $this->error(end($this->failures));
+            $this->articleFailures[] = $this->recordFailure('article_id='.$article->id, $throwable);
         }
+    }
+
+    /**
+     * SQL の例外はメッセージに値（メールアドレスなど）が入るので、値を除いた SQL だけを報告する
+     */
+    private function recordFailure(string $target, Throwable $throwable): string
+    {
+        report($throwable instanceof QueryException
+            ? new RuntimeException(sprintf('物理削除に失敗: %s: SQLSTATE[%s] %s', $target, $throwable->getCode(), $throwable->getSql()))
+            : $throwable);
+
+        $failure = sprintf('%s: %s', $target, $throwable::class);
+        $this->failures[] = $failure;
+        $this->error($failure);
+
+        return $failure;
     }
 
     /**
@@ -201,23 +230,14 @@ class PurgeDeletedDataCommand extends Command
 
     /**
      * 監査ログには ID だけを残す（名前・タイトルは書き戻さない）。
-     * 本番では Discord にも送られ、送信の失敗で例外になり得るので、1回の実行につき1行にまとめ、失敗しても処理は止めない
+     * 本番では Discord にも送られ、送信の失敗で例外になり得るので、失敗しても処理は止めない
+     *
+     * @param  array<string, mixed>  $context
      */
-    private function writeAuditLog(): void
+    private function writeAuditLog(string $message, array $context): void
     {
-        if ($this->purgedUserIds === [] && $this->partialUserIds === [] && $this->purgedArticleIds === [] && $this->failures === []) {
-            return;
-        }
-
         try {
-            Log::channel('audit')->info('論理削除済みデータの物理削除', [
-                'userIds' => $this->purgedUserIds,
-                'partialUserIds' => $this->partialUserIds,
-                'userArticleIds' => $this->userArticleIds,
-                'articleIds' => $this->purgedArticleIds,
-                'inviteeIds' => $this->inviteeIds,
-                'failures' => $this->failures,
-            ]);
+            Log::channel('audit')->info($message, $context);
         } catch (Throwable $throwable) {
             report($throwable);
         }

@@ -8,9 +8,11 @@ use App\Models\Article;
 use App\Models\Attachment;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use Tests\Feature\TestCase;
 
 class PurgeDeletedDataCommandTest extends TestCase
@@ -52,22 +54,51 @@ class PurgeDeletedDataCommandTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $owner->id]);
     }
 
-    public function test_監査ログには_i_dだけを1行で残す(): void
+    public function test_監査ログには番号だけをユーザーごとと記事でまとめて残す(): void
     {
         $user = $this->createTrashedUser(91);
+        $userArticle = Article::factory()->publish()->create(['user_id' => $user->id]);
         $article = $this->createTrashedArticle(User::factory()->create(), 91);
 
-        Log::shouldReceive('channel')->once()->with('audit')->andReturnSelf();
-        Log::shouldReceive('info')->once()->with('論理削除済みデータの物理削除', [
-            'userIds' => [$user->id],
-            'partialUserIds' => [],
-            'userArticleIds' => [],
-            'articleIds' => [$article->id],
+        Log::shouldReceive('channel')->twice()->with('audit')->andReturnSelf();
+        Log::shouldReceive('info')->once()->with('論理削除済みユーザーの物理削除', [
+            'userId' => $user->id,
+            'completed' => true,
+            'articleIds' => [$userArticle->id],
             'inviteeIds' => [],
+            'failure' => null,
+        ]);
+        Log::shouldReceive('info')->once()->with('論理削除済み記事の物理削除', [
+            'articleIds' => [$article->id],
             'failures' => [],
         ]);
 
         $this->artisan('app:purge-deleted-data')->assertSuccessful();
+    }
+
+    public function test_失敗した対象は残して次の対象へ進み、失敗で終わる(): void
+    {
+        $owner = User::factory()->create();
+        $failing = $this->createTrashedArticle($owner, 200);
+        Attachment::factory()->create([
+            'user_id' => $owner->id,
+            'attachmentable_type' => $failing->getMorphClass(),
+            'attachmentable_id' => $failing->id,
+            'path' => 'user/'.$owner->id.'/locked.png',
+            'thumbnail_path' => null,
+        ]);
+        $next = $this->createTrashedArticle($owner, 100);
+        $disk = Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('exists')->andReturnTrue();
+        $disk->shouldReceive('delete')->andReturnFalse();
+        Storage::set('public', $disk);
+
+        $this->artisan('app:purge-deleted-data')
+            ->expectsOutputToContain('article_id='.$failing->id.': RuntimeException')
+            ->assertFailed();
+
+        $this->assertDatabaseHas('articles', ['id' => $failing->id]);
+        $this->assertDatabaseMissing('articles', ['id' => $next->id]);
     }
 
     public function test_dry_runは対象を表示するだけで消さない(): void
@@ -149,11 +180,30 @@ class PurgeDeletedDataCommandTest extends TestCase
         $purgeable = $this->createTrashedUser(100);
 
         $this->artisan('app:purge-deleted-data')
-            ->expectsOutputToContain('添付が付いているため消せないユーザー: '.$blocked->id)
+            ->expectsOutputToContain('添付を使っているため消せないユーザー: '.$blocked->id)
             ->assertSuccessful();
 
         $this->assertDatabaseHas('users', ['id' => $blocked->id]);
         $this->assertDatabaseMissing('users', ['id' => $purgeable->id]);
+    }
+
+    public function test_他のユーザーのプロフィールや本文が添付を使っているユーザーは飛ばす(): void
+    {
+        $avatarOwner = $this->createTrashedUser(200);
+        $avatar = Attachment::factory()->create(['user_id' => $avatarOwner->id]);
+        DB::table('profiles')->where('user_id', User::factory()->create()->id)->update(['data' => json_encode(['avatar' => $avatar->id])]);
+
+        $fileOwner = $this->createTrashedUser(200);
+        $file = Attachment::factory()->create(['user_id' => $fileOwner->id]);
+        $othersArticle = Article::factory()->publish()->create();
+        DB::table('articles')->where('id', $othersArticle->id)->update(['contents' => json_encode(['sections' => [['type' => 'image', 'id' => (string) $file->id]]])]);
+
+        $this->artisan('app:purge-deleted-data')
+            ->expectsOutputToContain('添付を使っているため消せないユーザー: '.$avatarOwner->id.', '.$fileOwner->id)
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('users', ['id' => $avatarOwner->id]);
+        $this->assertDatabaseHas('users', ['id' => $fileOwner->id]);
     }
 
     public function test_毎時14分に重複なしで実行する(): void

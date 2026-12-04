@@ -25,6 +25,7 @@ class PurgeUserTest extends TestCase
 
         Storage::fake('public');
         Storage::fake('local');
+        $this->shiftIds();
     }
 
     /**

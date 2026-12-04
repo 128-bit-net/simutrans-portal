@@ -196,6 +196,17 @@ SSH トンネルなどで手元のポートを本番 DB につないでいると
 php artisan app:mfa-setup-auto-recovery
 ```
 
+### PurgeDeletedDataCommand
+
+論理削除から 90 日を過ぎたユーザー・記事を、紐づくデータと添付ファイルごと物理削除します。取り消せません。毎時実行し、1 回は約 20 秒で区切ります。
+`--dry-run` で対象の ID だけを表示します。止めるときは `.env` に `PURGE_ENABLED=false` を書きます。
+経緯は [ADR-0007](../../docs/adr/0007-purge-soft-deleted-data.md) を参照してください。
+
+```bash
+php artisan app:purge-deleted-data --dry-run
+php artisan app:purge-deleted-data
+```
+
 ### RemoveUnusedTagsCommand
 
 どの記事にも付いていないタグ（最終更新から 3 日を超えたもの）を削除します。確認は出ません。毎日実行します。

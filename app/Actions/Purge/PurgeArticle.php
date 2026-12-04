@@ -34,7 +34,10 @@ final class PurgeArticle
         'article_closure_items',
     ];
 
-    public function __construct(private readonly PurgeAttachment $purgeAttachment) {}
+    public function __construct(
+        private readonly PurgeAttachment $purgeAttachment,
+        private readonly FindAttachmentReferrers $findAttachmentReferrers,
+    ) {}
 
     public function __invoke(Article $article): void
     {
@@ -45,6 +48,17 @@ final class PurgeArticle
             ->where('attachmentable_id', $article->id)
             ->get();
         foreach ($attachments as $attachment) {
+            // 他の記事・プロフィールが使っている添付は消さず、使っている側に付け替える（保存し直したときと同じ状態にする）
+            $referrers = ($this->findAttachmentReferrers)($attachment, [$article->id]);
+            if ($referrers !== []) {
+                DB::table('attachments')->where('id', $attachment->id)->update([
+                    'attachmentable_type' => $referrers[0]['type'],
+                    'attachmentable_id' => $referrers[0]['id'],
+                ]);
+
+                continue;
+            }
+
             ($this->purgeAttachment)($attachment);
         }
 

@@ -29,12 +29,14 @@ final class PurgeUser
         private readonly PurgeArticle $purgeArticle,
         private readonly PurgeAttachment $purgeAttachment,
         private readonly UserRepository $userRepository,
+        private readonly FindAttachmentReferrers $findAttachmentReferrers,
     ) {}
 
     /**
      * @param  Closure():bool  $hasTime  まだ次の対象に手を付けてよいか
+     * @param  (Closure(int):void)|null  $onArticlePurged  記事を1件消すたびに呼ぶ（途中で例外になっても、消した記事を記録できるように）
      */
-    public function __invoke(User $user, Closure $hasTime): PurgeUserResult
+    public function __invoke(User $user, Closure $hasTime, ?Closure $onArticlePurged = null): PurgeUserResult
     {
         $this->ensurePurgeable($user);
 
@@ -50,6 +52,9 @@ final class PurgeUser
 
             ($this->purgeArticle)($article);
             $articleIds[] = $article->id;
+            if ($onArticlePurged instanceof Closure) {
+                $onArticlePurged($article->id);
+            }
         }
 
         if (! $hasTime()) {
@@ -67,6 +72,22 @@ final class PurgeUser
         $inviteeIds = DB::transaction(fn (): array => $this->deleteRows($user));
 
         return new PurgeUserResult(true, $articleIds, $inviteeIds);
+    }
+
+    /**
+     * ユーザーの添付を、他のユーザーの記事・プロフィールが本文などで使っているか（添付が付いていなくても使える。FindAttachmentReferrers）
+     */
+    public function isUsedByOthers(User $user): bool
+    {
+        foreach (Attachment::query()->where('user_id', $user->id)->get() as $attachment) {
+            foreach (($this->findAttachmentReferrers)($attachment) as $referrer) {
+                if ($referrer['user_id'] !== $user->id) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -118,8 +139,8 @@ final class PurgeUser
         }
 
         // attachments.user_id は CASCADE なので、他人の記事・プロフィールに付いた添付があると、ユーザーを消した時点で他人のページが壊れる
-        if ($this->userRepository->hasAttachmentsOnOthersContent($user)) {
-            throw new LogicException(sprintf('他のユーザーの記事・プロフィールに添付が付いているため物理削除できません: user_id=%d', $user->id));
+        if ($this->userRepository->hasAttachmentsOnOthersContent($user) || $this->isUsedByOthers($user)) {
+            throw new LogicException(sprintf('他のユーザーの記事・プロフィールが添付を使っているため物理削除できません: user_id=%d', $user->id));
         }
     }
 
