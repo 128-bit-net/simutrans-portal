@@ -183,6 +183,29 @@ describe("記事詳細の入手ボックス", () => {
   });
 });
 
+describe("記事詳細の関連記事", () => {
+  it("関連付けた記事は →、関連付けられた記事は ← として1つの一覧に出す", () => {
+    render(
+      <ArticleBase
+        article={{
+          ...addonPost,
+          articles: [{ id: 61, title: "関連付けた記事X" }],
+          relatedArticles: [{ id: 72, title: "関連付けられた記事Y" }],
+        }}
+      />
+    );
+
+    const row = (name: string) =>
+      screen.getByRole("link", { name }).closest("li");
+
+    expect(row("関連付けた記事X")).toHaveTextContent("→");
+    expect(row("関連付けられた記事Y")).toHaveTextContent("←");
+    expect(
+      screen.getAllByRole("heading", { name: /関連/ }).map((h) => h.textContent)
+    ).toEqual(["関連記事"]);
+  });
+});
+
 describe("記事詳細の画像", () => {
   const image = (id: number) => ({
     id,
