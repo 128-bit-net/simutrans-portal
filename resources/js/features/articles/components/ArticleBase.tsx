@@ -108,13 +108,8 @@ export const ArticleBase = ({
 
         <div className="grid min-w-0 gap-6">
           <ArticleRelation
-            title="関連記事"
             articles={article.articles}
-            preview={preview}
-          />
-          <ArticleRelation
-            title="関連付けられた記事"
-            articles={article.relatedArticles}
+            relatedArticles={article.relatedArticles}
             preview={preview}
           />
           <div>
