@@ -9,6 +9,7 @@ use App\Enums\ArticleStatus;
 use App\Models\Article;
 use App\Repositories\Concerns\ArticleQueryConcern;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\LazyCollection;
 
 class ArticleRepository
@@ -33,6 +34,22 @@ class ArticleRepository
         $article->update($data);
 
         return $article;
+    }
+
+    /**
+     * 物理削除の対象（指定日時より前に論理削除された記事）を古い順に取得する。
+     * 論理削除済みユーザーの記事はグローバルスコープで外れる（ユーザーの物理削除で一緒に消す）
+     *
+     * @return Collection<int,Article>
+     */
+    public function findPurgeTargets(CarbonImmutable $deletedBefore, int $limit): Collection
+    {
+        return $this->model->onlyTrashed()
+            ->where('deleted_at', '<', $deletedBefore)
+            ->orderBy('deleted_at')
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
     }
 
     public function destroy(Article $article): void

@@ -8,7 +8,10 @@ use App\Enums\ArticleStatus;
 use App\Models\Article;
 use App\Models\Attachment;
 use App\Models\User;
+use App\Models\User\Profile;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 class UserRepository
@@ -176,6 +179,48 @@ class UserRepository
     }
 
     /**
+     * 物理削除の対象（指定日時より前に論理削除されたユーザー）を古い順に取得する。
+     * 他のユーザーの記事・プロフィールに添付が付いているユーザーは、消すと他人のページが壊れるので除く
+     *
+     * @return Collection<int,User>
+     */
+    public function findPurgeTargets(CarbonImmutable $deletedBefore, int $limit): Collection
+    {
+        return $this->model->onlyTrashed()
+            ->where('deleted_at', '<', $deletedBefore)
+            ->whereNotExists(fn (Builder $builder) => $this->attachmentsOnOthersContent($builder))
+            ->orderBy('deleted_at')
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * 猶予期間を過ぎているが、他のユーザーの記事・プロフィールに添付が付いているため物理削除できないユーザーのID
+     *
+     * @return list<int>
+     */
+    public function findBlockedPurgeTargetIds(CarbonImmutable $deletedBefore): array
+    {
+        /** @var list<int> */
+        return $this->model->onlyTrashed()
+            ->where('deleted_at', '<', $deletedBefore)
+            ->whereExists(fn (Builder $builder) => $this->attachmentsOnOthersContent($builder))
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+    }
+
+    public function hasAttachmentsOnOthersContent(User $user): bool
+    {
+        return $this->model->withTrashed()
+            ->whereKey($user->id)
+            ->whereExists(fn (Builder $builder) => $this->attachmentsOnOthersContent($builder))
+            ->exists();
+    }
+
+    /**
      * idまたはnicknameでユーザーを取得
      */
     public function firstOrFailByIdOrNickname(string $userIdOrNickname): User
@@ -189,5 +234,30 @@ class UserRepository
                 }
             })
             ->firstOrFail();
+    }
+
+    /**
+     * users の行が持つ添付のうち、他のユーザーの記事（論理削除済みも含む）・プロフィールに付いているもの
+     */
+    private function attachmentsOnOthersContent(Builder $builder): void
+    {
+        $builder->selectRaw('1')
+            ->from('attachments as t')
+            ->whereColumn('t.user_id', 'users.id')
+            ->where(function (Builder $q): void {
+                $q->where(function (Builder $q): void {
+                    $q->where('t.attachmentable_type', (new Article)->getMorphClass())
+                        ->whereExists(fn (Builder $q) => $q->selectRaw('1')
+                            ->from('articles as a')
+                            ->whereColumn('a.id', 't.attachmentable_id')
+                            ->whereColumn('a.user_id', '<>', 'users.id'));
+                })->orWhere(function (Builder $q): void {
+                    $q->where('t.attachmentable_type', (new Profile)->getMorphClass())
+                        ->whereExists(fn (Builder $q) => $q->selectRaw('1')
+                            ->from('profiles as p')
+                            ->whereColumn('p.id', 't.attachmentable_id')
+                            ->whereColumn('p.user_id', '<>', 'users.id'));
+                });
+            });
     }
 }

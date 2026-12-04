@@ -70,7 +70,9 @@ class Attachment extends Model
 
     public function deleteFileHandler(): bool
     {
-        return $this->getPublicDisk()->delete($this->path);
+        $paths = array_values(array_filter([$this->path, $this->thumbnail_path], fn (?string $path): bool => $path !== null && $path !== ''));
+
+        return $this->getPublicDisk()->delete($paths);
     }
 
     /*

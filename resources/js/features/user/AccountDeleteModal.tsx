@@ -47,7 +47,7 @@ export const AccountDeleteModal = ({ onClose }: AccountDeleteModalProps) => {
       )}
 
       <p className="v2-text-body mb-4">
-        退会すると投稿した記事はすべて非公開になり、ログインできなくなります。この操作は取り消せません。
+        退会すると投稿した記事はすべて非公開になり、ログインできなくなります。90日後に、記事・添付ファイルを含むすべてのデータが削除されます。この操作は取り消せません。
       </p>
 
       <label className="block mb-6">

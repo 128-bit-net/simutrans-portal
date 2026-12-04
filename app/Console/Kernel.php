@@ -66,6 +66,13 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping(10)
             ->appendOutputTo($output);
 
+        // 論理削除から猶予期間が過ぎたユーザー・記事の物理削除。1回は約20秒で区切り、残りは次の回で続きから消す。
+        // 10分ごとのスナップショット・34分の人気順と重ならない偶数分。強制終了でロックが残っても次の回を止めないよう期限は短くする
+        $schedule->command('app:purge-deleted-data')->hourlyAt(14)
+            ->withoutOverlapping(30)
+            ->runInBackground()
+            ->appendOutputTo($output);
+
         // 毎分 サーバー都合でcron設定としては2分周期
         $schedule->command('article:publish-reservation')->everyMinute()
             ->appendOutputTo($output);
