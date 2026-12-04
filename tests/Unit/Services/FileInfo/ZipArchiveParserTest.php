@@ -362,6 +362,70 @@ class ZipArchiveParserTest extends TestCase
         unlink($zipPath);
     }
 
+    /**
+     * CP932固有文字(①など)は mbstring の SJIS では不正になる。ISO-8859-1扱いにしないことを確認する。
+     */
+    public function test_cp932_vendor_characters_are_decoded_in_names_and_contents(): void
+    {
+        $text = "①このアドオンを削除してください。\r\n②髙橋さんのデータは㈱テストのⅡ型です～";
+        $result = $this->parseSingleFile('①説明.txt', mb_convert_encoding($text, 'CP932', 'UTF-8'), 'CP932');
+
+        $this->assertSame(['①説明.txt' => $text], $result);
+    }
+
+    public function test_cp932_readme_mixing_english_and_japanese_is_decoded(): void
+    {
+        $text = implode("\r\n", [
+            'Thank you for downloading!',
+            "※This set can't overwrite previous versions.",
+            '①Delete these addons',
+            '・SKSタウルスセット',
+            '・SKS_1116_1216_fullset.pak',
+        ]);
+        $result = $this->parseSingleFile('readme_en.txt', mb_convert_encoding($text, 'CP932', 'UTF-8'));
+
+        $this->assertSame(['readme_en.txt' => $text], $result);
+    }
+
+    /**
+     * 欧文のバイト列もCP932として妥当になりうる(ö+r は外字領域)。Latin-1のまま読むことを確認する。
+     */
+    public function test_latin1_text_that_is_also_valid_cp932_is_not_decoded_as_japanese(): void
+    {
+        foreach (['Name=Gewölbe Wismar', '# Blauer Turm Göttingen', 'Name=Rundsilo Eckernförde', '#Fabrik Otto und Söhne'] as $text) {
+            $bytes = mb_convert_encoding($text, 'ISO-8859-1', 'UTF-8');
+            $this->assertTrue(mb_check_encoding($bytes, 'CP932'), $text);
+
+            $this->assertSame(['building.dat' => $text], $this->parseSingleFile('building.dat', $bytes));
+        }
+    }
+
+    public function test_utf16_text_with_bom_is_decoded(): void
+    {
+        $text = "ダウンロードありがとうございます。\r\nThank you!";
+        foreach (['UTF-16LE' => "\xFF\xFE", 'UTF-16BE' => "\xFE\xFF"] as $encoding => $bom) {
+            $result = $this->parseSingleFile('readme.txt', $bom.mb_convert_encoding($text, $encoding, 'UTF-8'));
+
+            $this->assertSame(['readme.txt' => $text], $result, $encoding);
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function parseSingleFile(string $name, string $content, string $nameEncoding = 'UTF-8'): array
+    {
+        $path = $this->createTempZip([mb_convert_encoding($name, $nameEncoding, 'UTF-8') => $content]);
+        try {
+            $attachment = \Mockery::mock(Attachment::class);
+            $attachment->shouldReceive('getAttribute')->with('full_path')->andReturn($path);
+
+            return $this->getSUT()->parseContent($attachment)->map(fn (array $file): string => $file['content'])->all();
+        } finally {
+            unlink($path);
+        }
+    }
+
     private function createTempZip(array $files): string
     {
         $tempFile = tempnam(sys_get_temp_dir(), 'test_zip_').'.zip';
