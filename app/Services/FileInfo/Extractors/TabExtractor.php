@@ -21,7 +21,7 @@ class TabExtractor implements Extractor
     #[\Override]
     public function isTarget(string $filename): bool
     {
-        return str_ends_with($filename, '.tab');
+        return str_ends_with(strtolower($filename), '.tab');
     }
 
     /**

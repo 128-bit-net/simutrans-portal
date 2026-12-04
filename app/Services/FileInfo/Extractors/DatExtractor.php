@@ -21,7 +21,7 @@ class DatExtractor implements Extractor
     #[\Override]
     public function isTarget(string $filename): bool
     {
-        return str_ends_with($filename, '.dat');
+        return str_ends_with(strtolower($filename), '.dat');
     }
 
     /**
