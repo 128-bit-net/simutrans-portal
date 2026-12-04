@@ -68,7 +68,8 @@ class ZipArchiveParser
                         throw new ZipResourceLimitException('ZIP expanded size exceeds metadata budget.');
                     }
                     $actualTotal += $actualBytes;
-                    if ($name && $content !== '') {
+                    // 管理ファイルも展開量には数えるため、読み込み後に除外する
+                    if ($name && $content !== '' && ! $this->isMacMetadata($name)) {
                         $isBinary = $this->isBinaryFile($name);
                         yield $this->convert($name) => [
                             'content' => $isBinary ? $content : $this->convert($content),
@@ -91,6 +92,17 @@ class ZipArchiveParser
         $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
 
         return ! in_array($ext, ['dat', 'txt', 'tab', 'md'], true);
+    }
+
+    /**
+     * Macが作る管理ファイル(`__MACOSX/` 配下と `._` で始まるAppleDouble)か.
+     */
+    private function isMacMetadata(string $name): bool
+    {
+        $segments = explode('/', $name);
+        $basename = array_pop($segments);
+
+        return in_array('__MACOSX', $segments, true) || str_starts_with($basename, '._');
     }
 
     private function limit(string $key, int $default): int
