@@ -11,7 +11,10 @@ use App\Models\Article;
 use App\Models\Category;
 use App\Models\Tag;
 use App\Models\User;
+use App\Repositories\Article\SimilarAddonRepository;
+use App\Services\Front\SimilarAddonFinder;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Log;
 use Tests\Feature\TestCase;
 
 /**
@@ -186,6 +189,33 @@ class SimilarAddonsTest extends TestCase
         $this->get(route('articles.show', ['userIdOrNickname' => $source->user_id, 'articleSlug' => $source->slug]))
             ->assertOk()
             ->assertSee('"similarAddons":[{"id":'.$similar->id.',', false);
+    }
+
+    public function test_計算が下限の時間を超えたら記事_i_dと候補の数をslowqueryのログに残す(): void
+    {
+        $source = $this->addon(self::TITLE);
+        $this->addon('東京地下鉄1000系セット改');
+        $this->addon('国鉄キハ40形');
+        $finder = new SimilarAddonFinder(app(SimilarAddonRepository::class), slowLogMilliseconds: -1);
+
+        Log::shouldReceive('channel')->once()->with('slowquery')->andReturnSelf();
+        Log::shouldReceive('info')->once()->withArgs(fn (string $message, array $context): bool => $message === 'similar addons over -1ms'
+            && $context['article_id'] === $source->id
+            && $context['candidates'] === 2
+            && is_float($context['time']));
+
+        $this->assertCount(1, $finder->find($source));
+    }
+
+    public function test_計算が下限の時間以内ならログに残さない(): void
+    {
+        $source = $this->addon(self::TITLE);
+        $this->addon('東京地下鉄1000系セット改');
+        $finder = new SimilarAddonFinder(app(SimilarAddonRepository::class), slowLogMilliseconds: PHP_INT_MAX);
+
+        Log::shouldReceive('channel')->never();
+
+        $this->assertCount(1, $finder->find($source));
     }
 
     /**

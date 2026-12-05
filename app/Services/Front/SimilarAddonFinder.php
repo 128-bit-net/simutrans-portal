@@ -10,6 +10,7 @@ use App\Models\Article;
 use App\Models\Category;
 use App\Repositories\Article\SimilarAddonRepository;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Log;
 
 /**
  * 記事詳細の「似ているアドオン」（ほかの作者の、種類と pak が同じでタイトルの近いアドオン記事）
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Collection;
  * 調査（docs/records/2026-12-05_article-recommend-investigation.md）の (f) 案。AI は使わない。
  * 並び順は、タイトルの近さ → 共有するタグと pak の数 → 公開日の新しい順 → ID の大きい順。
  * 表示のたびに計算する（本番で 1 記事あたり中央値 11ms、最大 25ms）。
+ * 計算が SLOW_LOG_MILLISECONDS を超えたら slowquery のログに残す。続くようなら、夜間に上位の候補をテーブルに保存する形に替える。
  */
 class SimilarAddonFinder
 {
@@ -31,7 +33,16 @@ class SimilarAddonFinder
      */
     public const float MIN_TITLE_SIMILARITY = 0.2;
 
-    public function __construct(private readonly SimilarAddonRepository $similarAddonRepository) {}
+    /**
+     * 1 記事の計算（SQL と点数付けの合計）がこれを超えたらログに残す。
+     * 個々の SQL は 100ms を超えると AppServiceProvider がログに残すが、この計算は複数の SQL と PHP の合計なので別に測る
+     */
+    public const int SLOW_LOG_MILLISECONDS = 50;
+
+    public function __construct(
+        private readonly SimilarAddonRepository $similarAddonRepository,
+        private readonly int $slowLogMilliseconds = self::SLOW_LOG_MILLISECONDS,
+    ) {}
 
     /**
      * @return Collection<int, Article>
@@ -41,6 +52,29 @@ class SimilarAddonFinder
         if (! in_array($article->post_type, [ArticlePostType::AddonPost, ArticlePostType::AddonIntroduction], true)) {
             return new Collection;
         }
+
+        $startedAt = hrtime(true);
+        $candidateCount = 0;
+        $similarAddons = $this->rank($article, $candidateCount);
+
+        $milliseconds = (hrtime(true) - $startedAt) / 1_000_000;
+        if ($milliseconds > $this->slowLogMilliseconds) {
+            Log::channel('slowquery')->info('similar addons over '.$this->slowLogMilliseconds.'ms', [
+                'article_id' => $article->id,
+                'candidates' => $candidateCount,
+                'time' => round($milliseconds, 1),
+            ]);
+        }
+
+        return $similarAddons;
+    }
+
+    /**
+     * @param  int  $candidateCount  絞り込み後の候補の数（ログ用）
+     * @return Collection<int, Article>
+     */
+    private function rank(Article $article, int &$candidateCount): Collection
+    {
 
         $sourceBigrams = TitleSimilarity::bigrams($article->title);
         if ($sourceBigrams === []) {
@@ -56,6 +90,7 @@ class SimilarAddonFinder
             array_values($paks->pluck('id')->all()),
             $paks->contains(fn (Category $category): bool => $category->slug === 'any'),
         );
+        $candidateCount = $candidates->count();
 
         /** @var array<int, float> $similarities */
         $similarities = [];
