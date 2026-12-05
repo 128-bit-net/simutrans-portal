@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Categories } from "./Categories";
 import { AddToMyListButton } from "../../mylist/AddToMyList";
+import { acquisitionTracking } from "@/lib/ga";
 
 export type ArticleCardSort = "modified" | "published";
 
@@ -58,6 +59,7 @@ const AcquisitionLink = ({ article }: { article: ArticleCardData }) => {
       <a
         className="v2-button v2-button-md v2-button-primary hidden font-semibold sm:inline-block"
         href={article.download_url}
+        {...acquisitionTracking("addon_download", article.id)}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`${article.title} をダウンロード`}
@@ -72,6 +74,7 @@ const AcquisitionLink = ({ article }: { article: ArticleCardData }) => {
       <a
         className="v2-button-outline v2-button-md v2-button-primary-outline hidden font-semibold sm:inline-block"
         href={article.addon_page_url}
+        {...acquisitionTracking("addon_link", article.id)}
         aria-label={`${article.title} の掲載先へ`}
       >
         掲載先へ ↗

@@ -2,6 +2,7 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import type { MyListItemShow } from "@/types/models";
+import { acquisitionTracking } from "@/lib/ga";
 
 /**
  * 公開マイリスト表示ページ
@@ -108,6 +109,10 @@ const PublicMyListPage = ({ mylistSlug }: { mylistSlug: string }) => {
                       <a
                         className="v2-button v2-button-md v2-button-primary inline-block"
                         href={item.article.download_url}
+                        {...acquisitionTracking(
+                          "addon_download",
+                          item.article.id
+                        )}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -119,6 +124,7 @@ const PublicMyListPage = ({ mylistSlug }: { mylistSlug: string }) => {
                     <p className="text-sm v2-text-sub mb-2">
                       <a
                         href={item.article.addon_page_url}
+                        {...acquisitionTracking("addon_link", item.article.id)}
                         className="v2-button v2-button-md v2-button-primary inline-block"
                       >
                         掲載ページ

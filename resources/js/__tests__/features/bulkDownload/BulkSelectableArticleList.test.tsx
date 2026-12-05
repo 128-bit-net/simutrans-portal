@@ -64,6 +64,7 @@ describe("BulkSelectableArticleList", () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    delete window.gtag;
   });
 
   it("アドオン投稿とアドオン紹介だけに「選ぶ」を出し、一般記事には出さない", () => {
@@ -525,6 +526,33 @@ describe("BulkSelectableArticleList", () => {
       expect(resultArea).toHaveTextContent(`${clock(yesterday)} 以降に`);
       expect(resultArea).not.toHaveTextContent("明日");
     });
+  });
+
+  it("まとめてダウンロードで保存した件と、結果の掲載先リンクを GA に送る", async () => {
+    const user = userEvent.setup();
+    const gtag = vi.fn();
+    window.gtag = gtag;
+    const download = vi.fn<Download>(async (items, options) => {
+      options?.onSaved?.(items[0]);
+      return { succeeded: [items[0]], failed: [], skipped: [] };
+    });
+    render(
+      <BulkSelectableArticleList articles={[post, intro]} download={download} />
+    );
+
+    await user.click(screen.getByLabelText("通勤電車セット を選ぶ"));
+    await user.click(screen.getByLabelText("高架駅ホーム を選ぶ"));
+    await user.click(
+      screen.getByRole("button", { name: /まとめてダウンロード/ })
+    );
+    const link = await screen.findByRole("link", { name: "高架駅ホーム ↗" });
+    link.addEventListener("click", (event) => event.preventDefault());
+    await user.click(link);
+
+    expect(gtag.mock.calls.map((call) => call[2])).toEqual([
+      { content_type: "addon_bulk_download", content_id: "101" },
+      { content_type: "addon_link", content_id: "202" },
+    ]);
   });
 
   it("未ログインではマイリスト保存の代わりにログインへの導線を出す", async () => {

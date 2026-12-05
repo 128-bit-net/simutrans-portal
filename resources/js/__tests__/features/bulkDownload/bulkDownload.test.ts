@@ -84,6 +84,21 @@ const setup = (responses: Record<string, Array<Response | Error>>) => {
 };
 
 describe("downloadSequentially", () => {
+  it("保存できた件だけを 1 件ずつ onSaved に知らせる", async () => {
+    const t = setup({
+      "/articles/11/download": [new Response("", { status: 500 })],
+      "/articles/22/download": [ok("station.zip")],
+    });
+    const saved: number[] = [];
+
+    await downloadSequentially([postA, intro, postB], {
+      ...t.options,
+      onSaved: (item) => saved.push(item.id),
+    });
+
+    expect(saved).toEqual([22]);
+  });
+
   it("アドオン投稿を 1 件につき 1 回だけ GET し、アドオン紹介は取得しない", async () => {
     const t = setup({
       "/articles/11/download": [ok("電車.zip")],

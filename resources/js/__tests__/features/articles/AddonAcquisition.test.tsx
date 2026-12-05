@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AddonAcquisition } from "@/features/articles/components/AddonAcquisition";
 
 const baseArticle = {
@@ -26,6 +26,10 @@ const baseArticle = {
 };
 
 describe("アドオンの入手欄", () => {
+  afterEach(() => {
+    delete window.gtag;
+  });
+
   it("投稿記事のボタンは既存のダウンロード経路を使う", () => {
     render(
       <AddonAcquisition
@@ -97,6 +101,52 @@ describe("アドオンの入手欄", () => {
         screen.queryByRole("link", { name: label })
       ).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: label })).toBeDisabled();
+    }
+  );
+
+  it.each([
+    ["addon-post", "アドオンをダウンロード", "addon_download"],
+    ["addon-introduction", "外部の配布先を開く", "addon_link"],
+  ] as const)(
+    "%s の入手ボタンのクリックを GA に送る",
+    (postType, name, type) => {
+      const gtag = vi.fn();
+      window.gtag = gtag;
+      render(
+        <AddonAcquisition
+          preview={false}
+          article={
+            {
+              ...baseArticle,
+              post_type: postType,
+              download_url: "/articles/5/download",
+              addon_page_url: "/articles/5/conversion",
+              attachments: [
+                {
+                  id: 3,
+                  thumbnail: "",
+                  original_name: "addon.zip",
+                  url: "/storage/addon.zip",
+                  size: 1024,
+                },
+              ],
+              contents: {
+                file: 3,
+                link: "https://example.com",
+                link_type: null,
+              },
+            } as unknown as Parameters<typeof AddonAcquisition>[0]["article"]
+          }
+        />
+      );
+      const link = screen.getByRole("link", { name });
+      link.addEventListener("click", (event) => event.preventDefault());
+
+      fireEvent.click(link);
+
+      expect(gtag.mock.calls).toEqual([
+        ["event", "select_content", { content_type: type, content_id: "5" }],
+      ]);
     }
   );
 });

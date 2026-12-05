@@ -3,6 +3,7 @@ import Button from "@/components/ui/Button";
 import { ArticleCardList } from "../articles/components/ArticleCardList";
 import type { ArticleCardSort } from "../articles/components/ArticleCard";
 import { AddToMyListModal } from "../mylist/AddToMyList";
+import { acquisitionTracking, trackAcquisition } from "@/lib/ga";
 import {
   downloadSequentially,
   isLongWait,
@@ -151,6 +152,7 @@ export const BulkSelectableArticleList = ({
     const result = await download(items, {
       onProgress: (next) => setProgress((prev) => nextProgress(prev, next)),
       isCancelled: () => cancelRef.current,
+      onSaved: (item) => trackAcquisition("addon_bulk_download", item.id),
     });
 
     // 取得できたアドオン投稿だけ選択から外す。失敗・中止したものはもう一度試せるように、
@@ -241,6 +243,9 @@ export const BulkSelectableArticleList = ({
                       <li key={item.id}>
                         <a
                           href={item.addon_page_url ?? item.url}
+                          {...(item.addon_page_url
+                            ? acquisitionTracking("addon_link", item.id)
+                            : {})}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-block py-2 font-semibold text-c-link"

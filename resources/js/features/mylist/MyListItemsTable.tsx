@@ -4,6 +4,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { useApiCall } from "@/hooks/useApiCall";
 import type { MyListItemShow } from "@/types/models";
+import { acquisitionTracking } from "@/lib/ga";
 
 interface MyListItemsTableProps {
   items: MyListItemShow[];
@@ -312,6 +313,10 @@ export const MyListItemsTable = ({
                         <a
                           className="v2-button v2-button-md v2-button-primary inline-block"
                           href={item.article.download_url}
+                          {...acquisitionTracking(
+                            "addon_download",
+                            item.article.id
+                          )}
                           target="_blank"
                           rel="noopener noreferrer"
                         >
@@ -321,6 +326,10 @@ export const MyListItemsTable = ({
                       {item.article.addon_page_url && (
                         <a
                           href={item.article.addon_page_url}
+                          {...acquisitionTracking(
+                            "addon_link",
+                            item.article.id
+                          )}
                           className="v2-button v2-button-md v2-button-primary inline-block"
                         >
                           掲載ページ

@@ -1,6 +1,7 @@
 import { Categories } from "./Categories";
 import { displaySize } from "@/features/attachments/attachmentUtil";
 import Button from "@/components/ui/Button";
+import { acquisitionTracking } from "@/lib/ga";
 import { AddToMyListButton } from "../../mylist/AddToMyList";
 
 type Props = {
@@ -65,6 +66,10 @@ export const AddonAcquisition = ({
         ) : href ? (
           <a
             href={href}
+            {...acquisitionTracking(
+              local ? "addon_download" : "addon_link",
+              article.id as number
+            )}
             className="inline-flex w-full justify-center rounded-lg bg-c-primary px-3 py-2.5 text-center text-sm font-semibold text-white hover:bg-c-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c-primary"
           >
             {label}
