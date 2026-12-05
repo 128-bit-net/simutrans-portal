@@ -6,6 +6,7 @@ import { ArticleCard } from "@/features/articles/components/ArticleCard";
 import ConversionLink from "@/components/ui/ConversionLink";
 import { MyListItemsTable } from "@/features/mylist/MyListItemsTable";
 import { ToastProvider } from "@/providers/ToastProvider";
+import { trackListView } from "@/lib/ga";
 
 const gtag = vi.fn();
 
@@ -110,6 +111,31 @@ describe("関連記事の計測", () => {
     expect(() =>
       fireEvent.click(screen.getByRole("link", { name: "相互の記事" }))
     ).not.toThrow();
+  });
+});
+
+describe("似ているアドオンの計測", () => {
+  it("枠の名前 similar_addons で表示を送れる", () => {
+    trackListView("similar_addons", [
+      { id: 5, title: "似たアドオン", index: 0, variant: "title" },
+    ]);
+
+    expect(calls("view_item_list")).toEqual([
+      {
+        item_list_id: "similar_addons",
+        item_list_name: "similar_addons",
+        items: [
+          {
+            item_id: "5",
+            item_name: "似たアドオン",
+            item_variant: "title",
+            index: 0,
+            item_list_id: "similar_addons",
+            item_list_name: "similar_addons",
+          },
+        ],
+      },
+    ]);
   });
 });
 

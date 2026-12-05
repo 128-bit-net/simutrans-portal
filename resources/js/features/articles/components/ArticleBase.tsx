@@ -3,6 +3,7 @@ import { Tags } from "./Tags";
 import { Thumbnail } from "@/components/ui/Thumbnail";
 import { TitleH4 } from "./TitleH4";
 import { ArticleRelation } from "./ArticleRelation";
+import { SimilarAddons } from "./SimilarAddons";
 import { ProfileShow } from "../../user/ProfileShow";
 import { AddToMyListButton } from "../../mylist/AddToMyList";
 import { match } from "ts-pattern";
@@ -110,6 +111,10 @@ export const ArticleBase = ({
           <ArticleRelation
             articles={article.articles}
             relatedArticles={article.relatedArticles}
+            preview={preview}
+          />
+          <SimilarAddons
+            addons={article.similarAddons ?? []}
             preview={preview}
           />
           <div>

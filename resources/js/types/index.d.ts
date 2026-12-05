@@ -37,6 +37,7 @@ import type {
   ArticleShow as _ArticleShow,
   ArticleBase as _ArticleBase,
   ArticleRelational as _ArticleRelational,
+  SimilarAddon as _SimilarAddon,
   ArticleMypageShow as _ArticleMypageShow,
   ArticleMypageEdit as _ArticleMypageEdit,
   ArticleMypageBase as _ArticleMypageBase,
@@ -93,6 +94,7 @@ declare global {
     type Show = _ArticleShow;
     type Base = _ArticleBase;
     type Relational = _ArticleRelational;
+    type SimilarAddon = _SimilarAddon;
     type MypageShow = _ArticleMypageShow;
     type MypageEdit = _ArticleMypageEdit;
     type MypageBase = _ArticleMypageBase;

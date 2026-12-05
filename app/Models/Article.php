@@ -271,13 +271,15 @@ class Article extends Model implements Feedable
      *
      * `slug` カラムは {@see Slugable::setSlugAttribute()} により urlencode() 済みの状態で
      * 保存されているため、route() に渡す前に urldecode() して二重エンコードを防ぐ。
+     *
+     * @param  bool  $absolute  false ならサイト内のパス（/users/...）を返す
      */
-    public function showUrl(): string
+    public function showUrl(bool $absolute = true): string
     {
         return route('articles.show', [
             'userIdOrNickname' => $this->user->nickname ?? $this->user_id,
             'articleSlug' => urldecode($this->slug),
-        ]);
+        ], $absolute);
     }
 
     /*

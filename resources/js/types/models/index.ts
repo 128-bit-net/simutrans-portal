@@ -13,6 +13,7 @@ export type {
   LatestArticleCard,
   ArticleBase,
   ArticleRelational,
+  SimilarAddon,
   ArticleShow,
   ArticleMypageShow,
   ArticleMypageBase,

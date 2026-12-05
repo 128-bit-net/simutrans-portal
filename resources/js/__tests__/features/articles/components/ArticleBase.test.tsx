@@ -206,6 +206,47 @@ describe("記事詳細の関連記事", () => {
   });
 });
 
+describe("記事詳細の似ているアドオン", () => {
+  const similarAddons = [
+    {
+      id: 81,
+      title: "似たアドオンP",
+      url: "https://example.test/articles/81",
+      user: { name: "作者P" },
+    },
+  ];
+
+  it("関連記事の後・投稿者の前に出す", () => {
+    render(
+      <ArticleBase
+        article={{
+          ...addonPost,
+          articles: [{ id: 61, title: "関連付けた記事X" }],
+          similarAddons,
+        }}
+      />
+    );
+
+    const headings = screen
+      .getAllByRole("heading", { level: 4 })
+      .map((h) => h.textContent)
+      .filter((text) => text !== "ライセンス・利用条件");
+    expect(headings).toEqual(["関連記事", "似ているアドオン", "投稿者"]);
+    expect(screen.getByRole("link", { name: "似たアドオンP" })).toHaveAttribute(
+      "href",
+      "https://example.test/articles/81"
+    );
+  });
+
+  it("similarAddons が無い記事でも壊れず、見出しを出さない", () => {
+    render(<ArticleBase article={addonPost} />);
+
+    expect(
+      screen.queryByRole("heading", { name: "似ているアドオン" })
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("記事詳細の画像", () => {
   const image = (id: number) => ({
     id,

@@ -14,6 +14,7 @@ use App\Http\Resources\Frontend\ArticleShow;
 use App\Models\Article;
 use App\Services\Front\ArticleBreadcrumbService;
 use App\Services\Front\MetaOgpService;
+use App\Services\Front\SimilarAddonFinder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -28,6 +29,7 @@ class ShowController extends Controller
         private readonly ShowAction $showAction,
         private readonly MetaOgpService $metaOgpService,
         private readonly ArticleBreadcrumbService $articleBreadcrumbService,
+        private readonly SimilarAddonFinder $similarAddonFinder,
     ) {}
 
     public function show(string $userIdOrNickname, string $slug, Request $request, DoRedirectIfExists $doRedirectIfExists): JsonResponse|RedirectResponse|View
@@ -42,6 +44,7 @@ class ShowController extends Controller
             event(new ArticleShown($article));
         }
 
+        $article->setRelation('similarAddons', $this->similarAddonFinder->find($article));
         $articleShow = new ArticleShow($article);
 
         // Return JSON or View based on request
