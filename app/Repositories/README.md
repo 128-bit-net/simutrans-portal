@@ -18,6 +18,7 @@ Repositories/
 │   ├── ConversionCountRepository.php     # ダウンロード数
 │   ├── FrontArticleRepository.php        # 公開ページ向けクエリ
 │   ├── MypageArticleRepository.php       # マイページ向けクエリ
+│   ├── SimilarAddonRepository.php        # 記事詳細の「似ているアドオン」の候補
 │   └── ViewCountRepository.php           # 閲覧数
 ├── Attachment/
 │   └── FileInfoRepository.php            # ファイル情報
@@ -44,6 +45,7 @@ Repositories/
 | `ArticleRepository` | CRUD・syncX・cursorX | Actions, Console Commands |
 | `FrontArticleRepository` | 公開ページ向けクエリ | Pages Controllers, FeedService, FrontArticle Actions |
 | `MypageArticleRepository` | マイページ向けクエリ | Mypage Controllers, Analytics Actions |
+| `SimilarAddonRepository` | 記事詳細の「似ているアドオン」の候補 | `Services\Front\SimilarAddonFinder` |
 
 ## 実装パターン
 

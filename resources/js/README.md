@@ -41,6 +41,7 @@ resources/js/
 │   │   │   ├── PakMetadata.tsx
 │   │   │   ├── SelectCategories.tsx
 │   │   │   ├── SelectPostType.tsx
+│   │   │   ├── SimilarAddons.tsx
 │   │   │   ├── Tags.tsx
 │   │   │   ├── TextPre.tsx
 │   │   │   ├── TitleH3.tsx

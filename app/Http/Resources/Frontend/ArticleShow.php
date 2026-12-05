@@ -66,6 +66,13 @@ class ArticleShow extends JsonResource
                 'id' => $article->id,
                 'title' => $article->title,
             ]),
+            // 記事詳細の「似ているアドオン」（SimilarAddonFinder）。表示のときだけ読み込む
+            'similarAddons' => $this->whenLoaded('similarAddons', fn () => $this->resource->getRelation('similarAddons')->map(fn (ModelsArticle $article): array => [
+                'id' => $article->id,
+                'title' => $article->title,
+                'url' => $article->showUrl(),
+                'user' => ['name' => $article->user->name],
+            ])),
             'attachments' => $this->resource->attachments->map(fn ($attachment): array => [
                 'id' => $attachment->id,
                 'original_name' => $attachment->original_name,

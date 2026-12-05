@@ -90,6 +90,8 @@ export interface ArticleBase {
   tags: import("./Tag").TagShow[];
   articles: ArticleRelational[];
   relatedArticles: ArticleRelational[];
+  /** アドオン投稿・紹介の詳細だけ。ページ記事やプレビューでは無い */
+  similarAddons?: SimilarAddon[];
   attachments: import("./Attachment").AttachmentShow[];
   published_at: string | null;
   modified_at: string | null;
@@ -102,6 +104,18 @@ export interface ArticleBase {
 export interface ArticleRelational {
   id: number;
   title: string;
+}
+
+/**
+ * 似ているアドオン型
+ * Similar addon type
+ */
+export interface SimilarAddon {
+  id: number;
+  title: string;
+  /** 記事の正式な URL（絶対 URL） */
+  url: string;
+  user: { name: string };
 }
 
 /**

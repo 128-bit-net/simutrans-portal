@@ -5,7 +5,7 @@
  * どのページで起きたかは、GA が自動で付ける pagePath で分かる。
  * gtag は本番だけで読み込む（views/components/partials/ga.blade.php）ので、無ければ何もしない。
  *
- * - 記事一覧の枠: view_item_list（表示）と select_item（クリック）。枠は itemListName で区別する
+ * - 記事一覧の枠（関連記事・似ているアドオン）: view_item_list（表示）と select_item（クリック）。枠は itemListName で区別する
  * - 入手: select_content。contentType が入手の種類、contentId が記事 ID
  */
 
@@ -24,14 +24,14 @@ const send = (name: string, params: Record<string, unknown>): void => {
 };
 
 /** 記事を並べる枠の名前（GA の itemListName） */
-export type ItemListName = "related_articles";
+export type ItemListName = "related_articles" | "similar_addons";
 
 export type ListItem = {
   id: number;
   title: string;
   /** 枠の中の並び順（0 始まり） */
   index: number;
-  /** GA の itemVariant。関連記事では関連付けの向き */
+  /** GA の itemVariant。関連記事では関連付けの向き、似ているアドオンでは並べ方の名前 */
   variant: string;
 };
 
