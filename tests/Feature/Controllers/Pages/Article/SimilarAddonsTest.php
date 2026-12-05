@@ -60,7 +60,7 @@ class SimilarAddonsTest extends TestCase
         $this->assertSame([
             'id' => $first->id,
             'title' => '東京地下鉄1000系セット改',
-            'url' => $first->showUrl(),
+            'url' => parse_url($first->showUrl(), PHP_URL_PATH),
             'user' => ['name' => $first->user->name],
         ], $similar[0]);
     }

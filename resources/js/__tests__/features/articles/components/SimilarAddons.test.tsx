@@ -26,19 +26,19 @@ const addons = [
   {
     id: 11,
     title: "似たアドオンA",
-    url: "https://example.test/articles/11",
+    url: "/users/someone/addon-11",
     user: { name: "作者A" },
   },
   {
     id: 22,
     title: "似たアドオンB",
-    url: "https://example.test/articles/22",
+    url: "/users/someone/addon-22",
     user: { name: "作者B" },
   },
   {
     id: 33,
     title: "似たアドオンC",
-    url: "https://example.test/articles/33",
+    url: "/users/someone/addon-33",
     user: { name: "作者C" },
   },
 ];
@@ -64,7 +64,7 @@ describe("記事詳細の似ているアドオン", () => {
     );
     expect(screen.getByRole("link", { name: "似たアドオンB" })).toHaveAttribute(
       "href",
-      "https://example.test/articles/22"
+      "/users/someone/addon-22"
     );
   });
 

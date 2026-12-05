@@ -70,7 +70,8 @@ class ArticleShow extends JsonResource
             'similarAddons' => $this->whenLoaded('similarAddons', fn () => $this->resource->getRelation('similarAddons')->map(fn (ModelsArticle $article): array => [
                 'id' => $article->id,
                 'title' => $article->title,
-                'url' => $article->showUrl(),
+                // サイト内のパスで渡す。絶対 URL だと、APP_URL と表示中の origin がずれたときに Link が別タブで開く
+                'url' => $article->showUrl(absolute: false),
                 'user' => ['name' => $article->user->name],
             ])),
             'attachments' => $this->resource->attachments->map(fn ($attachment): array => [

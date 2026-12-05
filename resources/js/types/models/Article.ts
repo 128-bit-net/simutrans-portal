@@ -113,7 +113,7 @@ export interface ArticleRelational {
 export interface SimilarAddon {
   id: number;
   title: string;
-  /** 記事の正式な URL（絶対 URL） */
+  /** 記事の正式な URL（サイト内のパス） */
   url: string;
   user: { name: string };
 }
