@@ -47,6 +47,8 @@ type Options = {
   /** 今の時刻（エポックミリ秒）。テストで差し替える */
   now?: () => number;
   onProgress?: (progress: BulkProgress) => void;
+  /** 1 件保存するごとに呼ぶ。途中でタブを閉じても、保存した分は数えられる */
+  onSaved?: (item: BulkItem) => void;
   /** true を返したら次の件から取得をやめる */
   isCancelled?: () => boolean;
 };
@@ -152,6 +154,7 @@ export const downloadSequentially = async (
     sleep = sleepMs,
     now = Date.now,
     onProgress,
+    onSaved,
     isCancelled = () => false,
   }: Options = {}
 ): Promise<BulkResult> => {
@@ -256,6 +259,7 @@ export const downloadSequentially = async (
     }
     if (saved) {
       result.succeeded.push(item);
+      onSaved?.(item);
     } else {
       result.failed.push(item);
     }
