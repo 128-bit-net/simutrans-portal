@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AddonAcquisition } from "@/features/articles/components/AddonAcquisition";
 
 const baseArticle = {
@@ -26,6 +26,10 @@ const baseArticle = {
 };
 
 describe("アドオンの入手欄", () => {
+  afterEach(() => {
+    delete window.gtag;
+  });
+
   it("投稿記事のボタンは既存のダウンロード経路を使う", () => {
     render(
       <AddonAcquisition
@@ -143,7 +147,6 @@ describe("アドオンの入手欄", () => {
       expect(gtag.mock.calls).toEqual([
         ["event", "select_content", { content_type: type, content_id: "5" }],
       ]);
-      delete window.gtag;
     }
   );
 });

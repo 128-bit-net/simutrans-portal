@@ -64,6 +64,7 @@ describe("BulkSelectableArticleList", () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    delete window.gtag;
   });
 
   it("アドオン投稿とアドオン紹介だけに「選ぶ」を出し、一般記事には出さない", () => {
@@ -552,7 +553,6 @@ describe("BulkSelectableArticleList", () => {
       { content_type: "addon_bulk_download", content_id: "101" },
       { content_type: "addon_link", content_id: "202" },
     ]);
-    delete window.gtag;
   });
 
   it("未ログインではマイリスト保存の代わりにログインへの導線を出す", async () => {
