@@ -83,6 +83,8 @@ class SimilarAddonRepository
     /**
      * 同点の並べ替えに使うタグと pak を読み込む
      *
+     * categories には pak だけが入る（種類などは入らない）。表示に分類を使うときは別に読み込む。
+     *
      * @param  Collection<int, Article>  $articles
      */
     public function loadTagsAndPaks(Collection $articles): void
