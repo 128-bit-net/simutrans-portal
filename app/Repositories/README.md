@@ -35,6 +35,7 @@ Repositories/
 ├── OauthTokenRepository.php              # OAuthトークン
 ├── RedirectRepository.php                # リダイレクト
 ├── TagRepository.php                     # タグ
+├── UploadBackupFileRepository.php        # アップロードファイルの Dropbox 送信台帳
 └── UserRepository.php                    # ユーザー
 ```
 

@@ -14,8 +14,6 @@ use Throwable;
  */
 class SyncUploadsToLocal
 {
-    private const int MAX_CONSECUTIVE_FAILURES = 3;
-
     public function __construct(private readonly UploadSourceScanner $scanner) {}
 
     /**
@@ -27,7 +25,6 @@ class SyncUploadsToLocal
         $destination = rtrim((string) config('upload_backup.local_backup'), '/\\');
         $transferred = 0;
         $failed = 0;
-        $consecutiveFailures = 0;
         $failureCodes = [];
 
         foreach ($this->scanner->batches($source) as $batch) {
@@ -39,20 +36,15 @@ class SyncUploadsToLocal
                 }
 
                 if ($expired()) {
-                    return new UploadSyncResult($transferred, $failed, false, $failureCodes);
+                    return new UploadSyncResult($transferred, $failed, false, array_values(array_unique($failureCodes)));
                 }
 
                 try {
                     $this->copy($source.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $path), $target, $file['mtime']);
                     $transferred++;
-                    $consecutiveFailures = 0;
                 } catch (Throwable $throwable) {
                     $failed++;
-                    $consecutiveFailures++;
                     $failureCodes[] = class_basename($throwable);
-                    if ($consecutiveFailures >= self::MAX_CONSECUTIVE_FAILURES) {
-                        return new UploadSyncResult($transferred, $failed, false, array_values(array_unique($failureCodes)));
-                    }
                 }
             }
         }

@@ -45,7 +45,7 @@ class SyncUserUploadsTest extends TestCase
 
     public function test_success_records_health_logs_and_sums_transferred_for_both_destinations(): void
     {
-        $this->destinations(new UploadSyncResult(3, 0, true), new UploadSyncResult(4, 0, true));
+        $this->destinations(new UploadSyncResult(3, 0, true, [], 2), new UploadSyncResult(4, 0, true));
 
         $this->assertSame(7, app(SyncUserUploads::class)());
 
@@ -57,6 +57,7 @@ class SyncUserUploadsTest extends TestCase
         $this->assertSame('dropbox', $finished['destination']);
         $this->assertSame('success', $finished['status']);
         $this->assertSame(3, $finished['transferred']);
+        $this->assertSame(2, $finished['adopted']);
         $this->assertGreaterThanOrEqual(0, $finished['elapsed_seconds']);
         $this->assertSame('local_backup', $this->records[3]['context']['destination']);
     }

@@ -24,6 +24,9 @@ class FakeDropboxUploadGateway extends DropboxUploadGateway
 
     public int $failUploads = 0;
 
+    /** sessionFinishで投げる例外(1回だけ) */
+    public ?\Throwable $finishFailure = null;
+
     private int $sessionCounter = 0;
 
     public function __construct() {}
@@ -73,6 +76,13 @@ class FakeDropboxUploadGateway extends DropboxUploadGateway
     public function sessionFinish(string $sessionId, int $offset, string $path): void
     {
         $this->calls[] = 'finish:'.$path;
+        if ($this->finishFailure instanceof \Throwable) {
+            $failure = $this->finishFailure;
+            $this->finishFailure = null;
+
+            throw $failure;
+        }
+
         $this->assertOffset($sessionId, $offset);
         $this->files[$path] = $this->sessions[$sessionId];
         unset($this->sessions[$sessionId]);

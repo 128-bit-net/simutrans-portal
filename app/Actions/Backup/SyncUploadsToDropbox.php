@@ -22,11 +22,6 @@ use Throwable;
  */
 class SyncUploadsToDropbox
 {
-    /**
-     * 連続でこの回数失敗したら、障害とみなしてこの実行は打ち切る。
-     */
-    private const int MAX_CONSECUTIVE_FAILURES = 3;
-
     private const int MAX_SESSION_RESTARTS = 2;
 
     /**
@@ -52,8 +47,8 @@ class SyncUploadsToDropbox
     public function __invoke(Closure $expired): UploadSyncResult
     {
         $transferred = 0;
+        $adopted = 0;
         $failed = 0;
-        $consecutiveFailures = 0;
         $failureCodes = [];
 
         foreach ($this->scanner->batches($this->source()) as $batch) {
@@ -66,29 +61,27 @@ class SyncUploadsToDropbox
                 }
 
                 if ($expired()) {
-                    return new UploadSyncResult($transferred, $failed, false, $failureCodes);
+                    return new UploadSyncResult($transferred, $failed, false, array_values(array_unique($failureCodes)), $adopted);
                 }
 
                 try {
                     $outcome = $this->syncFile($path, $file['size'], $file['mtime'], $row, $expired);
-                    $consecutiveFailures = 0;
                     if ($outcome === self::SENT) {
                         $transferred++;
+                    } elseif ($outcome === self::ADOPTED) {
+                        $adopted++;
                     } elseif ($outcome === self::PARTIAL) {
-                        return new UploadSyncResult($transferred, $failed, false, $failureCodes);
+                        return new UploadSyncResult($transferred, $failed, false, $failureCodes, $adopted);
                     }
                 } catch (Throwable $throwable) {
+                    // 1つのファイルの失敗で後ろのファイルを止めない。障害の間も持ち時間で打ち切られる
                     $failed++;
-                    $consecutiveFailures++;
                     $failureCodes[] = $this->failureCode($throwable);
-                    if ($consecutiveFailures >= self::MAX_CONSECUTIVE_FAILURES) {
-                        return new UploadSyncResult($transferred, $failed, false, array_values(array_unique($failureCodes)));
-                    }
                 }
             }
         }
 
-        return new UploadSyncResult($transferred, $failed, $failed === 0, array_values(array_unique($failureCodes)));
+        return new UploadSyncResult($transferred, $failed, $failed === 0, array_values(array_unique($failureCodes)), $adopted);
     }
 
     /**
@@ -155,9 +148,23 @@ class SyncUploadsToDropbox
                     $this->repository->markSynced($path, $size, $mtime);
 
                     return self::SENT;
+                } catch (BadRequest $badRequest) {
+                    // 続けられない種類の失敗を台帳に残すと、次回以降も同じ呼び出しが失敗し続ける。先頭から送り直す
+                    if (! str_starts_with($badRequest->getMessage(), 'too_many_')) {
+                        $this->repository->clearSession($path);
+                    }
+
+                    throw $badRequest;
                 } catch (UploadSessionLostException $lost) {
                     if (++$restarts > self::MAX_SESSION_RESTARTS) {
                         throw $lost;
+                    }
+
+                    // 確定(finish)の直後に強制終了されて台帳へ書けなかった場合は、Dropboxに全部揃っているので送り直さない
+                    if ($session['offset'] >= $size && $this->isAlreadyUploaded($absolute, $remote, $size)) {
+                        $this->repository->markSynced($path, $size, $mtime);
+
+                        return self::ADOPTED;
                     }
 
                     // 送信した直後に強制終了されて台帳へ書けなかった場合は、Dropboxが受け取り済みの位置から続ける

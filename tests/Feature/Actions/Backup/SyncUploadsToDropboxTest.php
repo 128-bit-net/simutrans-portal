@@ -8,8 +8,10 @@ use App\Actions\Backup\DropboxUploadGateway;
 use App\Actions\Backup\SyncUploadsToDropbox;
 use App\Actions\Backup\UploadSyncResult;
 use App\Models\UploadBackupFile;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Spatie\Dropbox\Exceptions\BadRequest;
 use Tests\Feature\TestCase;
 
 class SyncUploadsToDropboxTest extends TestCase
@@ -178,6 +180,7 @@ class SyncUploadsToDropboxTest extends TestCase
         $result = $this->sync();
 
         $this->assertSame(0, $result->transferred);
+        $this->assertSame(1, $result->adopted);
         $this->assertTrue($result->complete);
         $this->assertSame([], $this->gateway->callsOf('upload'));
         $this->assertDatabaseHas('upload_backup_files', ['path' => '1/a.txt', 'synced_size' => 5, 'synced_mtime' => 1_700_000_000]);
@@ -213,18 +216,68 @@ class SyncUploadsToDropboxTest extends TestCase
         $this->assertSame('aaa', $this->gateway->files['/Backup/user-uploads/1/a.txt']);
     }
 
-    public function test_run_stops_after_consecutive_failures(): void
+    public function test_failing_files_never_starve_the_files_after_them(): void
     {
-        foreach (['a', 'b', 'c', 'd', 'e'] as $name) {
+        foreach (['a', 'b', 'c'] as $name) {
             $this->writeSource('1/'.$name.'.txt', $name, 1_700_000_000);
         }
-        $this->gateway->failUploads = 100;
+        $this->writeSource('1/z.txt', 'good', 1_700_000_000);
+        $this->gateway->failUploads = 3;
 
         $result = $this->sync();
 
         $this->assertSame(3, $result->failed);
-        $this->assertCount(3, $this->gateway->callsOf('upload'));
+        $this->assertSame(1, $result->transferred);
+        $this->assertSame('good', $this->gateway->files['/Backup/user-uploads/1/z.txt']);
         $this->assertFalse($result->complete);
+    }
+
+    public function test_unrecoverable_dropbox_error_on_a_session_clears_it_so_the_next_run_starts_over(): void
+    {
+        $contents = str_repeat('0123456789', 5);
+        $this->writeSource('1/big.bin', $contents, 1_700_000_000);
+        $this->sync(expireAfterChecks: 2);
+        $this->gateway->finishFailure = new BadRequest(new Response(409, [], '{"error_summary":"path/conflict/folder/..","error":{".tag":"path"}}'));
+
+        $failed = $this->sync();
+
+        $this->assertSame(1, $failed->failed);
+        $this->assertNull(UploadBackupFile::query()->where('path', '1/big.bin')->sole()->session_id);
+
+        $retry = $this->sync();
+        $this->assertTrue($retry->complete);
+        $this->assertSame($contents, $this->gateway->files['/Backup/user-uploads/1/big.bin']);
+    }
+
+    public function test_rate_limit_error_keeps_the_session(): void
+    {
+        $this->writeSource('1/big.bin', str_repeat('0123456789', 5), 1_700_000_000);
+        $this->sync(expireAfterChecks: 2);
+        $this->gateway->finishFailure = new BadRequest(new Response(409, [], '{"error_summary":"too_many_write_operations/..","error":{".tag":"too_many_write_operations"}}'));
+        $this->gateway->sessions['session-1'] .= str_repeat('x', 30);
+
+        $this->sync();
+
+        $this->assertNotNull(UploadBackupFile::query()->where('path', '1/big.bin')->sole()->session_id);
+    }
+
+    public function test_kill_between_finish_and_ledger_write_adopts_the_finished_file_without_resending(): void
+    {
+        $contents = str_repeat('0123456789', 5);
+        $this->writeSource('1/big.bin', $contents, 1_700_000_000);
+        // 確定は届いて(セッションは消えた)、台帳へ書く前に強制終了された状態
+        $this->gateway->files['/Backup/user-uploads/1/big.bin'] = $contents;
+        UploadBackupFile::factory()->inSession('session-1', 50, 50, 1_700_000_000)->create(['path' => '1/big.bin']);
+
+        $result = $this->sync();
+
+        $this->assertTrue($result->complete);
+        $this->assertSame(0, $result->transferred);
+        $this->assertSame(1, $result->adopted);
+        $this->assertSame([], $this->gateway->callsOf('start'));
+        $row = UploadBackupFile::query()->where('path', '1/big.bin')->sole();
+        $this->assertTrue($row->isSyncedWith(50, 1_700_000_000));
+        $this->assertNull($row->session_id);
     }
 
     public function test_time_limit_stops_before_the_next_file_and_reports_incomplete(): void

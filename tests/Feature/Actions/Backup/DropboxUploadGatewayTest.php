@@ -11,9 +11,13 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\Storage;
+use League\Flysystem\Filesystem;
 use Psr\Http\Message\RequestInterface;
 use Spatie\Dropbox\Client;
 use Spatie\Dropbox\Exceptions\BadRequest;
+use Spatie\FlysystemDropbox\DropboxAdapter;
 use Tests\Feature\TestCase;
 
 /**
@@ -101,6 +105,43 @@ class DropboxUploadGatewayTest extends TestCase
         $this->assertSame(['size' => 5, 'content_hash' => 'abc'], $gateway->metadata('/Backup/a'));
         $this->assertNull($gateway->metadata('/Backup/missing'));
         $this->assertNull($gateway->metadata('/Backup/folder'));
+    }
+
+    public function test_container_built_gateway_takes_its_client_from_the_dropbox_disk(): void
+    {
+        $stack = HandlerStack::create(new MockHandler([new Response(200, [], '{"name":"a.txt"}')]));
+        $stack->push(Middleware::history($this->history));
+        $adapter = new DropboxAdapter(new Client('token', new GuzzleClient(['handler' => $stack])));
+        Storage::set('dropbox', new FilesystemAdapter(new Filesystem($adapter), $adapter));
+
+        app(DropboxUploadGateway::class)->upload('/Backup/a.txt', 'hello');
+
+        $this->assertCount(1, $this->history);
+        $this->assertStringEndsWith('files/upload', (string) $this->history[0]['request']->getUri());
+    }
+
+    public function test_token_failure_is_not_retried_for_every_call(): void
+    {
+        $attempts = 0;
+        Storage::extend('dropbox-failing', function () use (&$attempts): never {
+            $attempts++;
+
+            throw new \RuntimeException('token endpoint down');
+        });
+        config(['filesystems.disks.dropbox' => ['driver' => 'dropbox-failing']]);
+        Storage::forgetDisk('dropbox');
+        $gateway = app(DropboxUploadGateway::class);
+
+        foreach ([1, 2, 3] as $ignored) {
+            try {
+                $gateway->upload('/Backup/a.txt', 'x');
+                $this->fail('Expected failure.');
+            } catch (\RuntimeException $exception) {
+                $this->assertSame('token endpoint down', $exception->getMessage());
+            }
+        }
+
+        $this->assertSame(1, $attempts);
     }
 
     /**

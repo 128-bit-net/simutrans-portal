@@ -112,6 +112,7 @@ class SyncUserUploads
             'status' => $status,
             'exception_class' => $exceptionClass,
             'transferred' => $result?->transferred,
+            'adopted' => $result?->adopted,
             'failed' => $result?->failed,
             'failure_codes' => $result?->failureCodes,
         ]);

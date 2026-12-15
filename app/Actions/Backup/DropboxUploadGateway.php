@@ -11,6 +11,7 @@ use Spatie\Dropbox\Client;
 use Spatie\Dropbox\Exceptions\BadRequest;
 use Spatie\Dropbox\UploadSessionCursor;
 use Spatie\FlysystemDropbox\DropboxAdapter;
+use Throwable;
 
 /**
  * Dropboxへの送信に必要な操作だけを、spatie/dropbox-apiのClientの上に薄く載せたもの。
@@ -19,6 +20,8 @@ use Spatie\FlysystemDropbox\DropboxAdapter;
  */
 class DropboxUploadGateway
 {
+    private ?Throwable $clientFailure = null;
+
     public function __construct(private ?Client $client = null) {}
 
     /**
@@ -126,11 +129,22 @@ class DropboxUploadGateway
             return $this->client;
         }
 
-        $adapter = Storage::disk('dropbox')->getAdapter();
-        if (! $adapter instanceof DropboxAdapter) {
-            throw new RuntimeException('The dropbox disk does not use the Dropbox adapter.');
+        // トークン取得に失敗している間は、ファイルごとに取得し直さない(認証サーバーへの連打を避ける)
+        if ($this->clientFailure instanceof Throwable) {
+            throw $this->clientFailure;
         }
 
-        return $this->client = $adapter->getClient();
+        try {
+            $adapter = Storage::disk('dropbox')->getAdapter();
+            if (! $adapter instanceof DropboxAdapter) {
+                throw new RuntimeException('The dropbox disk does not use the Dropbox adapter.');
+            }
+
+            return $this->client = $adapter->getClient();
+        } catch (Throwable $throwable) {
+            $this->clientFailure = $throwable;
+
+            throw $throwable;
+        }
     }
 }
