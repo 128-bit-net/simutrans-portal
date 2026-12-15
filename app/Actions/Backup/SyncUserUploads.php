@@ -4,56 +4,46 @@ declare(strict_types=1);
 
 namespace App\Actions\Backup;
 
-use App\Exceptions\UploadBackupInterruptedException;
-use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use RuntimeException;
-use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Throwable;
 
 class SyncUserUploads
 {
-    /**
-     * 共有レンタルサーバーでは長時間動くプロセスが強制終了(SIGKILL)されるため、
-     * 1回の転送時間を短く区切る。--cutoff-mode SOFTと組み合わせ、実行中のファイル
-     * 転送は完了させてから打ち切る。取りこぼした分は次回のcron実行(rcloneの差分検出)で続きから転送される。
-     */
-    private const string MAX_DURATION = '25s';
+    public function __construct(
+        private readonly SyncUploadsToDropbox $dropbox,
+        private readonly SyncUploadsToLocal $local,
+        private readonly UploadBackupHealth $health,
+    ) {}
 
     /**
-     * --max-duration+SOFTは実行中のファイル転送を完了させてから打ち切るため、
-     * 大きいファイル(最大300MB超)は25秒を大幅に超えて転送が続くことがある。
-     * ここで先に強制終了すると--max-durationの意図(安全な自己終了)を潰してしまうため、
-     * 明らかにハングした場合のみ止める保険として十分大きい値にする。
+     * @return int この実行で送信・複製を終えたファイルの数
      */
-    private const int TIMEOUT_SECONDS = 600;
-
-    /**
-     * rcloneが--max-durationで打ち切った際の終了コード。時間切れによる想定内の中断であり、失敗として扱わない。
-     */
-    private const int EXIT_CODE_DURATION_EXCEEDED = 10;
-
     public function __invoke(): int
     {
         $transferred = 0;
         $failures = [];
-        $onlyInterrupted = true;
         $runId = (string) Str::uuid();
 
         foreach ($this->destinations() as $label => $destination) {
-            try {
-                $transferred += $this->copyTo($destination, $label, $runId);
-            } catch (Throwable $throwable) {
+            $result = $this->syncTo($destination, $label, $runId);
+            if (! $result instanceof UploadSyncResult) {
                 $failures[] = $label;
-                $onlyInterrupted = $onlyInterrupted && $throwable instanceof UploadBackupInterruptedException;
+
+                continue;
+            }
+
+            $transferred += $result->transferred;
+            if ($result->failed > 0) {
+                $failures[] = $label;
+            } elseif ($result->complete && ! $this->recordSuccess($label)) {
+                $failures[] = $label;
             }
         }
 
         if ($failures !== []) {
-            $message = 'Upload backup synchronization failed [run_id='.$runId.']: '.implode(', ', $failures);
-            throw $onlyInterrupted ? new UploadBackupInterruptedException($message) : new RuntimeException($message);
+            throw new RuntimeException('Upload backup synchronization failed [run_id='.$runId.']: '.implode(', ', $failures));
         }
 
         return $transferred;
@@ -64,13 +54,13 @@ class SyncUserUploads
      * 後者に一切進捗が回らなくなる。実行のたびに順序を入れ替え、両宛先に
      * 交互に転送機会を与える。
      *
-     * @return array<string, string>
+     * @return array<string, SyncUploadsToDropbox|SyncUploadsToLocal>
      */
     private function destinations(): array
     {
         $destinations = [
-            'dropbox' => config('rclone.uploads_remote'),
-            'local_backup' => config('rclone.uploads_local_backup'),
+            'dropbox' => $this->dropbox,
+            'local_backup' => $this->local,
         ];
 
         if (now()->second % 2 === 1) {
@@ -80,76 +70,55 @@ class SyncUserUploads
         return $destinations;
     }
 
-    private function copyTo(string $destination, string $label, string $runId): int
+    private function recordSuccess(string $label): bool
     {
-        $diagnostics = new RcloneDiagnostics;
-        $started = hrtime(true);
-        $context = ['run_id' => $runId, 'destination' => $label, 'started_at' => now()->toIso8601String(), 'pid' => null];
-        $status = 'start_failed';
-        $exitCode = null;
-        $signal = null;
-        $exceptionClass = null;
-        $startedLogged = false;
         try {
-            $process = Process::timeout(self::TIMEOUT_SECONDS)->quietly()->start([
-                config('rclone.binary_path'),
-                'copy',
-                config('rclone.uploads_source'),
-                $destination,
-                '--max-duration', self::MAX_DURATION,
-                '--cutoff-mode', 'SOFT',
-                '-v',
-                '--use-json-log',
-                '--stats', '10s',
-            ], $diagnostics->collect(...));
-            $context['pid'] = $process->id();
-            $this->log('started', $context);
-            $startedLogged = true;
-            $result = $process->wait();
-            $exitCode = $result->exitCode();
-            $status = $exitCode === 0 ? 'success' : ($exitCode === self::EXIT_CODE_DURATION_EXCEEDED ? 'duration_limit' : 'failed');
-            if ($status === 'failed') {
-                throw new RuntimeException('Backup destination failed.');
-            }
+            $this->health->recordSuccess($label);
 
-            if ($status === 'success') {
-                app(UploadBackupHealth::class)->recordSuccess($label);
-            }
+            return true;
+        } catch (Throwable $throwable) {
+            report($throwable);
 
-            return $diagnostics->transferred();
-        } catch (ProcessTimedOutException $exception) {
-            $exceptionClass = $exception::class;
-            $exitCode = $exception->result->exitCode();
-            $status = 'timeout';
-            throw new RuntimeException('Backup destination timed out.');
-        } catch (ProcessSignaledException $exception) {
-            $exceptionClass = $exception::class;
-            $signal = $exception->getSignal();
-            $status = $signal === 9 ? 'sigkill' : 'signaled';
-            if ($signal === 9) {
-                throw new UploadBackupInterruptedException('Backup destination was interrupted.');
-            }
-
-            throw new RuntimeException('Backup destination was signaled.');
-        } catch (Throwable $exception) {
-            $exceptionClass = $exception::class;
-            if ($startedLogged && $status === 'start_failed') {
-                $status = 'failed';
-            }
-            throw new RuntimeException('Backup destination failed.');
-        } finally {
-            if (! $startedLogged) {
-                $this->log('started', $context);
-            }
-            $this->log('finished', $context + [
-                'elapsed_seconds' => (hrtime(true) - $started) / 1e9,
-                'exit_code' => $exitCode,
-                'signal' => $signal,
-                'status' => $status,
-                'exception_class' => $exceptionClass,
-                'diagnostics' => $diagnostics->snapshot(),
-            ]);
+            return false;
         }
+    }
+
+    /**
+     * 例外は握りつぶさず結果に落とす。1つの宛先が壊れても、もう1つの宛先は続ける。
+     */
+    private function syncTo(SyncUploadsToDropbox|SyncUploadsToLocal $destination, string $label, string $runId): ?UploadSyncResult
+    {
+        $started = hrtime(true);
+        $deadline = $started + (max(1, (int) config('upload_backup.max_duration_seconds')) * 1_000_000_000);
+        $context = ['run_id' => $runId, 'destination' => $label, 'started_at' => now()->toIso8601String()];
+        $this->log('started', $context);
+
+        $result = null;
+        $exceptionClass = null;
+        try {
+            $result = $destination(fn (): bool => hrtime(true) >= $deadline);
+            $status = match (true) {
+                $result->failed > 0 => 'failed',
+                $result->complete => 'success',
+                default => 'duration_limit',
+            };
+        } catch (Throwable $throwable) {
+            $status = 'failed';
+            $exceptionClass = $throwable::class;
+        }
+
+        $this->log('finished', $context + [
+            'elapsed_seconds' => (hrtime(true) - $started) / 1e9,
+            'status' => $status,
+            'exception_class' => $exceptionClass,
+            'transferred' => $result?->transferred,
+            'adopted' => $result?->adopted,
+            'failed' => $result?->failed,
+            'failure_codes' => $result?->failureCodes,
+            'failed_paths' => $result?->failedPaths,
+        ]);
+
+        return $result;
     }
 
     /** @param array<string, mixed> $context */

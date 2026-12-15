@@ -33,6 +33,7 @@ Models/
 ├── OauthToken.php                # OAuthトークン
 ├── Redirect.php                  # リダイレクト
 ├── Tag.php                       # タグ
+├── UploadBackupFile.php          # Dropbox へ送信済みのアップロードファイルの台帳
 └── User.php                      # ユーザー
 ```
 

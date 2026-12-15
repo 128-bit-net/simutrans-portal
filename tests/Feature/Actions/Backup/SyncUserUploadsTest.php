@@ -4,19 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Actions\Backup;
 
+use App\Actions\Backup\SyncUploadsToDropbox;
+use App\Actions\Backup\SyncUploadsToLocal;
 use App\Actions\Backup\SyncUserUploads;
 use App\Actions\Backup\UploadBackupHealth;
-use App\Exceptions\UploadBackupInterruptedException;
-use Illuminate\Contracts\Process\InvokedProcess;
-use Illuminate\Process\Exceptions\ProcessTimedOutException;
-use Illuminate\Process\FakeProcessDescription;
-use Illuminate\Process\PendingProcess;
+use App\Actions\Backup\UploadSyncResult;
+use Closure;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Process;
 use Mockery;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
-use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Tests\Feature\TestCase;
 
 class SyncUserUploadsTest extends TestCase
@@ -27,6 +25,10 @@ class SyncUserUploadsTest extends TestCase
     /** @var list<string> */
     private array $successfulDestinations = [];
 
+    /** @var list<string> */
+    private array $attempted = [];
+
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
@@ -34,7 +36,6 @@ class SyncUserUploadsTest extends TestCase
             $this->successfulDestinations[] = $label;
         });
         $this->travelTo(now()->setSecond(0));
-        config(['rclone.uploads_remote' => 'secret-remote:path', 'rclone.uploads_local_backup' => 'secret-local-path']);
         $logger = Mockery::mock(LoggerInterface::class);
         $logger->shouldReceive('info')->andReturnUsing(function (string $event, array $context): void {
             $this->records[] = ['event' => $event, 'context' => $context];
@@ -42,137 +43,124 @@ class SyncUserUploadsTest extends TestCase
         Log::shouldReceive('channel')->with('backup-sync')->andReturn($logger);
     }
 
-    public function test_success_records_pid_safe_stats_and_shared_run_id_for_both_destinations(): void
+    public function test_success_records_health_logs_and_sums_transferred_for_both_destinations(): void
     {
-        Process::fake(['*' => Process::describe()->id(456)->errorOutput('{"level":"info","msg":"secret-token","stats":{"transfers":16,"bytes":123}}')]);
-        $this->assertSame(32, (new SyncUserUploads)());
+        $this->destinations(new UploadSyncResult(3, 0, true, [], 2), new UploadSyncResult(4, 0, true));
+
+        $this->assertSame(7, app(SyncUserUploads::class)());
+
         $this->assertSame(['dropbox', 'local_backup'], $this->successfulDestinations);
-        $this->assertCount(4, $this->records);
         $this->assertSame(['started', 'finished', 'started', 'finished'], array_column($this->records, 'event'));
         $runIds = array_unique(array_column(array_column($this->records, 'context'), 'run_id'));
         $this->assertCount(1, $runIds);
-        $this->assertNotEmpty(reset($runIds));
-        foreach ([0, 2] as $index) {
-            $this->assertSame(456, $this->records[$index]['context']['pid']);
-            $finished = $this->records[$index + 1]['context'];
-            $this->assertSame('success', $finished['status']);
-            $this->assertSame(0, $finished['exit_code']);
-            $this->assertGreaterThanOrEqual(0, $finished['elapsed_seconds']);
-            $this->assertNotEmpty($finished['started_at']);
-        }
-        $this->assertSame('dropbox', $this->records[0]['context']['destination']);
-        $this->assertSame('local_backup', $this->records[2]['context']['destination']);
-        Process::assertRanTimes(fn ($process) => $process->timeout === 600 && $process->quietly && array_slice($process->command, 4) === ['--max-duration', '25s', '--cutoff-mode', 'SOFT', '-v', '--use-json-log', '--stats', '10s'], 2);
-        $this->assertSafeRecords();
+        $finished = $this->records[1]['context'];
+        $this->assertSame('dropbox', $finished['destination']);
+        $this->assertSame('success', $finished['status']);
+        $this->assertSame(3, $finished['transferred']);
+        $this->assertSame(2, $finished['adopted']);
+        $this->assertGreaterThanOrEqual(0, $finished['elapsed_seconds']);
+        $this->assertSame('local_backup', $this->records[3]['context']['destination']);
     }
 
-    public function test_duration_limit_is_normal_and_counts_last_valid_json_stats(): void
+    public function test_destination_order_alternates_between_runs(): void
     {
-        Process::fake(['*' => Process::describe()->errorOutput("{\"stats\":{\"transfers\":2}}\n{\"stats\":{\"transfers\":3}}\ninvalid")->exitCode(10)]);
-        $this->assertSame(6, (new SyncUserUploads)());
-        $this->assertSame([], $this->successfulDestinations);
+        $this->destinations(new UploadSyncResult(0, 0, true), new UploadSyncResult(0, 0, true));
+        app(SyncUserUploads::class)();
+        $this->assertSame(['dropbox', 'local_backup'], $this->attempted);
+
+        $this->attempted = [];
+        $this->travelTo(now()->setSecond(1));
+        app(SyncUserUploads::class)();
+        $this->assertSame(['local_backup', 'dropbox'], $this->attempted);
+    }
+
+    public function test_time_limit_is_normal_and_does_not_record_success(): void
+    {
+        $this->destinations(new UploadSyncResult(2, 0, false), new UploadSyncResult(0, 0, true));
+
+        $this->assertSame(2, app(SyncUserUploads::class)());
+
+        $this->assertSame(['local_backup'], $this->successfulDestinations);
         $this->assertSame('duration_limit', $this->records[1]['context']['status']);
-        $this->assertSame(10, $this->records[1]['context']['exit_code']);
     }
 
-    public function test_missing_stats_return_zero(): void
+    public function test_file_failures_fail_the_run_but_the_other_destination_still_runs(): void
     {
-        Process::fake(['*' => Process::result(errorOutput: 'secret-token')]);
-        $this->assertSame(0, (new SyncUserUploads)());
-        $this->assertSafeRecords();
+        $this->destinations(new UploadSyncResult(1, 2, false, ['BadRequest:path'], 0, ['1/a.txt', '1/b.txt']), new UploadSyncResult(5, 0, true));
+
+        $exception = $this->assertRunFails();
+
+        $this->assertStringContainsString('dropbox', $exception->getMessage());
+        $this->assertStringNotContainsString('local_backup', $exception->getMessage());
+        $this->assertSame(['local_backup'], $this->successfulDestinations);
+        $this->assertSame('failed', $this->records[1]['context']['status']);
+        $this->assertSame(['BadRequest:path'], $this->records[1]['context']['failure_codes']);
+        // 失敗したファイルを特定できるように、相対パスをログに残す
+        $this->assertSame(['1/a.txt', '1/b.txt'], $this->records[1]['context']['failed_paths']);
     }
 
-    public function test_first_failure_still_attempts_other_destination_in_both_orders(): void
+    public function test_exception_in_a_destination_is_logged_without_its_message_and_other_destination_still_runs(): void
     {
-        foreach ([0, 1] as $second) {
-            $this->records = [];
-            $this->travelTo(now()->setSecond($second));
-            Process::fake(['*' => Process::sequence()->push(Process::result(errorOutput: 'secret-token', exitCode: 1))->push(Process::result())]);
-            $this->assertSafeFailure();
-            $this->assertCount(4, $this->records);
-            $this->assertSame($second === 0 ? 'dropbox' : 'local_backup', $this->records[0]['context']['destination']);
-            $this->assertSame('failed', $this->records[1]['context']['status']);
-            $this->assertSame('success', $this->records[3]['context']['status']);
-            $this->assertSafeRecords();
-        }
+        $this->destinations(new RuntimeException('secret-token'), new UploadSyncResult(5, 0, true));
+
+        $this->assertRunFails();
+
+        $this->assertSame(['local_backup'], $this->successfulDestinations);
+        $this->assertSame('failed', $this->records[1]['context']['status']);
+        $this->assertSame(RuntimeException::class, $this->records[1]['context']['exception_class']);
+        $this->assertStringNotContainsString('secret', json_encode($this->records, JSON_THROW_ON_ERROR));
     }
 
     public function test_both_failures_are_reported_after_all_attempts(): void
     {
-        Process::fake(['*' => Process::result(errorOutput: 'secret-token', exitCode: 1)]);
-        try {
-            (new SyncUserUploads)();
-            $this->fail('Expected failure.');
-        } catch (RuntimeException $exception) {
-            $this->assertSame('Upload backup synchronization failed [run_id='.$this->records[0]['context']['run_id'].']: dropbox, local_backup', $exception->getMessage());
-            $this->assertNull($exception->getPrevious());
-        }
+        $this->destinations(new RuntimeException('x'), new RuntimeException('y'));
+
+        $exception = $this->assertRunFails();
+
+        $this->assertStringContainsString('dropbox, local_backup', $exception->getMessage());
+        $this->assertSame([], $this->successfulDestinations);
         $this->assertCount(4, $this->records);
     }
 
-    public function test_timeout_keeps_callback_stats_and_pid_and_still_runs_next_destination(): void
+    public function test_health_recording_failure_is_not_suppressed_and_other_destination_is_attempted(): void
     {
-        $native = new \Symfony\Component\Process\Process(['secret-token']);
-        $native->setTimeout(600);
-        $exception = new ProcessTimedOutException(new \Symfony\Component\Process\Exception\ProcessTimedOutException($native, \Symfony\Component\Process\Exception\ProcessTimedOutException::TYPE_GENERAL), Process::result(exitCode: -1));
-        $this->fakeWaitFailure($exception);
-        $this->assertSafeFailure();
-        $this->assertSame('timeout', $this->records[1]['context']['status']);
-        $this->assertSame(ProcessTimedOutException::class, $this->records[1]['context']['exception_class']);
-        $this->assertFailedCallbackDiagnostics();
-    }
+        Exceptions::fake();
+        $this->mock(UploadBackupHealth::class)->shouldReceive('recordSuccess')->twice()->andThrow(new RuntimeException('secret-token'));
+        $this->destinations(new UploadSyncResult(0, 0, true), new UploadSyncResult(0, 0, true));
 
-    public function test_sigkill_keeps_callback_stats_and_is_distinguished_from_timeout(): void
-    {
-        $native = Mockery::mock(\Symfony\Component\Process\Process::class);
-        $native->shouldReceive('getTermSignal')->andReturn(9);
-        $this->fakeWaitFailure(new ProcessSignaledException($native));
-        $this->assertInstanceOf(UploadBackupInterruptedException::class, $this->assertSafeFailure());
-        $this->assertSame('sigkill', $this->records[1]['context']['status']);
-        $this->assertSame(9, $this->records[1]['context']['signal']);
-        $this->assertFailedCallbackDiagnostics();
+        $exception = $this->assertRunFails();
+
+        $this->assertStringContainsString('dropbox, local_backup', $exception->getMessage());
+        $this->assertSame(['dropbox', 'local_backup'], $this->attempted);
+        Exceptions::assertReportedCount(2);
     }
 
     public function test_logger_failure_does_not_interrupt_backups(): void
     {
         Log::shouldReceive('channel')->with('backup-sync')->andThrow(new RuntimeException('secret-token'));
-        Process::fake();
-        $this->assertSame(0, (new SyncUserUploads)());
-        Process::assertRanTimes(fn () => true, 2);
+        $this->destinations(new UploadSyncResult(1, 0, true), new UploadSyncResult(1, 0, true));
+
+        $this->assertSame(2, app(SyncUserUploads::class)());
     }
 
-    public function test_start_failure_is_recorded_without_sensitive_error_and_other_destination_is_attempted(): void
+    public function test_each_destination_gets_its_own_time_budget_from_config(): void
     {
-        $this->travelTo(now()->setSecond(0));
-        $attempt = 0;
-        Process::fake(['*' => function (PendingProcess $process) use (&$attempt): FakeProcessDescription {
-            if (++$attempt === 1) {
-                throw new RuntimeException('secret-token in command');
-            }
+        config(['upload_backup.max_duration_seconds' => 25]);
+        $expiredResults = [];
+        $this->mock(SyncUploadsToDropbox::class)->shouldReceive('__invoke')->once()->andReturnUsing(function (Closure $expired) use (&$expiredResults): UploadSyncResult {
+            $expiredResults[] = $expired();
 
-            return Process::describe()->exitCode(0);
-        }]);
+            return new UploadSyncResult(0, 0, true);
+        });
+        $this->mock(SyncUploadsToLocal::class)->shouldReceive('__invoke')->once()->andReturnUsing(function (Closure $expired) use (&$expiredResults): UploadSyncResult {
+            $expiredResults[] = $expired();
 
-        $this->assertSafeFailure();
-        $this->assertSame(2, $attempt);
-        $this->assertCount(4, $this->records);
-        $this->assertSame('start_failed', $this->records[1]['context']['status']);
-        $this->assertNull($this->records[1]['context']['pid']);
-        $this->assertSame('success', $this->records[3]['context']['status']);
-        $this->assertSafeRecords();
-    }
+            return new UploadSyncResult(0, 0, true);
+        });
 
-    public function test_health_recording_failure_is_not_suppressed_and_other_destination_is_attempted(): void
-    {
-        $this->mock(UploadBackupHealth::class)->shouldReceive('recordSuccess')->twice()->andThrow(new RuntimeException('secret-token'));
-        Process::fake();
+        app(SyncUserUploads::class)();
 
-        $this->assertNotInstanceOf(UploadBackupInterruptedException::class, $this->assertSafeFailure());
-
-        Process::assertRanTimes(fn () => true, 2);
-        $this->assertSame('success', $this->records[1]['context']['status']);
-        $this->assertSame('success', $this->records[3]['context']['status']);
-        $this->assertSafeRecords();
+        $this->assertSame([false, false], $expiredResults);
     }
 
     public function test_daily_diagnostics_retention_is_seven_days(): void
@@ -182,95 +170,30 @@ class SyncUserUploadsTest extends TestCase
         $this->assertSame(storage_path('logs/backup-sync.log'), config('logging.channels.backup-sync.path'));
     }
 
-    public function test_other_signals_are_not_classified_as_expected_interruptions(): void
+    private function destinations(RuntimeException|UploadSyncResult $dropbox, RuntimeException|UploadSyncResult $local): void
     {
-        $native = Mockery::mock(\Symfony\Component\Process\Process::class);
-        $native->shouldReceive('getTermSignal')->andReturn(15);
-        $this->fakeWaitFailure(new ProcessSignaledException($native));
-        $this->assertNotInstanceOf(UploadBackupInterruptedException::class, $this->assertSafeFailure());
-        $this->assertSame('signaled', $this->records[1]['context']['status']);
-    }
-
-    public function test_sigkill_mixed_with_another_failure_is_not_suppressed(): void
-    {
-        $native = Mockery::mock(\Symfony\Component\Process\Process::class);
-        $native->shouldReceive('getTermSignal')->andReturn(9);
-        $this->fakeWaitFailure(new ProcessSignaledException($native), new RuntimeException('secret-token'));
-        $this->assertNotInstanceOf(UploadBackupInterruptedException::class, $this->assertSafeFailure());
-        $this->assertSame('sigkill', $this->records[1]['context']['status']);
-        $this->assertSame('failed', $this->records[3]['context']['status']);
-        $this->assertSame([], $this->successfulDestinations);
-    }
-
-    public function test_both_sigkills_are_classified_as_expected_interruption(): void
-    {
-        $native = Mockery::mock(\Symfony\Component\Process\Process::class);
-        $native->shouldReceive('getTermSignal')->andReturn(9);
-        $exception = new ProcessSignaledException($native);
-        $this->fakeWaitFailure($exception, $exception);
-        $this->assertInstanceOf(UploadBackupInterruptedException::class, $this->assertSafeFailure());
-        $this->assertSame([], $this->successfulDestinations);
-    }
-
-    private function fakeWaitFailure(\Throwable $exception, ?\Throwable $secondException = null): void
-    {
-        $success = Process::result();
-        $pending = Mockery::mock(PendingProcess::class);
-        Process::shouldReceive('timeout')->with(600)->twice()->andReturn($pending);
-        $pending->shouldReceive('quietly')->twice()->andReturnSelf();
-        $attempt = 0;
-        $pending->shouldReceive('start')->twice()->andReturnUsing(function (array $command, callable $output) use (&$attempt, $exception, $success, $secondException): InvokedProcess {
-            $attempt++;
-            $process = Mockery::mock(InvokedProcess::class);
-            $process->shouldReceive('id')->once()->andReturn(789);
-            $process->shouldReceive('wait')->once()->andReturnUsing(function () use ($output, $exception, $attempt, $success, $secondException) {
-                $output('err', '{"level":"error","msg":"secret-token","stats":{"transfers":2,"bytes":');
-                $output('err', "99}}\n");
-                if ($attempt === 1) {
-                    throw $exception;
+        foreach (['dropbox' => [SyncUploadsToDropbox::class, $dropbox], 'local_backup' => [SyncUploadsToLocal::class, $local]] as $label => [$class, $outcome]) {
+            $this->mock($class)->shouldReceive('__invoke')->andReturnUsing(function () use ($label, $outcome): UploadSyncResult {
+                $this->attempted[] = $label;
+                if ($outcome instanceof RuntimeException) {
+                    throw $outcome;
                 }
 
-                if ($secondException !== null) {
-                    throw $secondException;
-                }
-
-                return $success;
+                return $outcome;
             });
-
-            return $process;
-        });
+        }
     }
 
-    private function assertSafeFailure(): RuntimeException
+    private function assertRunFails(): RuntimeException
     {
         try {
-            (new SyncUserUploads)();
+            app(SyncUserUploads::class)();
             $this->fail('Expected backup failure.');
         } catch (RuntimeException $exception) {
             $this->assertStringNotContainsString('secret', $exception->getMessage());
-            $this->assertNull($exception->getPrevious());
             $this->assertStringContainsString('[run_id='.$this->records[0]['context']['run_id'].']', $exception->getMessage());
 
             return $exception;
         }
-    }
-
-    private function assertFailedCallbackDiagnostics(): void
-    {
-        $this->assertCount(4, $this->records);
-        $finished = $this->records[1]['context'];
-        $this->assertSame(789, $finished['pid']);
-        $this->assertGreaterThanOrEqual(0, $finished['elapsed_seconds']);
-        $this->assertSame(99, $finished['diagnostics']['stats']['bytes']);
-        $this->assertSame('success', $this->records[3]['context']['status']);
-        $this->assertSafeRecords();
-    }
-
-    private function assertSafeRecords(): void
-    {
-        $serialized = json_encode($this->records, JSON_THROW_ON_ERROR);
-        $this->assertStringNotContainsString('secret', $serialized);
-        $this->assertStringNotContainsString('msg', $serialized);
-        $this->assertStringNotContainsString('command', $serialized);
     }
 }

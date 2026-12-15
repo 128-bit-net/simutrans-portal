@@ -78,9 +78,10 @@ class Kernel extends ConsoleKernel
             ->appendOutputTo($output);
 
         // 共有レンタルサーバーで長時間プロセスが強制終了されるため、1回を短く区切り高頻度実行で追いつかせる。
-        // runInBackground()で同一schedule:run内のarticle:publish-reservation/queue:workを待たせない
+        // runInBackground()で同一schedule:run内のarticle:publish-reservation/queue:workを待たせない。
+        // 強制終了でロックが残っても次の実行を止めないよう、重複防止の期限は短くする
         $schedule->command('backup:sync-uploads')->everyMinute()
-            ->withoutOverlapping()
+            ->withoutOverlapping(10)
             ->runInBackground()
             ->appendOutputTo($output);
 
