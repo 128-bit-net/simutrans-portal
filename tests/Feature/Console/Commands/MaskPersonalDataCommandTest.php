@@ -42,6 +42,7 @@ class MaskPersonalDataCommandTest extends TestCase
         'profiles',
         'redirects',
         'tags',
+        'upload_backup_files',
         'view_counts',
         'x_digest_logs',
         // testing-schema.sql にだけ残る旧テーブル

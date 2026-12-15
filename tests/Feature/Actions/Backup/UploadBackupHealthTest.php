@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Actions\Backup;
 
+use App\Actions\Backup\SyncUploadsToDropbox;
+use App\Actions\Backup\SyncUploadsToLocal;
 use App\Actions\Backup\SyncUserUploads;
 use App\Actions\Backup\UploadBackupHealth;
+use App\Actions\Backup\UploadSyncResult;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Process;
 use RuntimeException;
 use Tests\Feature\TestCase;
 
@@ -73,11 +75,12 @@ class UploadBackupHealthTest extends TestCase
         $health->check();
         $this->travel(6)->hours();
 
-        Process::fake(['*' => Process::result(exitCode: 10)]);
+        $this->mock(SyncUploadsToDropbox::class)->shouldReceive('__invoke')->andReturn(new UploadSyncResult(1, 0, false), new UploadSyncResult(1, 0, true));
+        $this->mock(SyncUploadsToLocal::class)->shouldReceive('__invoke')->andReturn(new UploadSyncResult(1, 0, false), new UploadSyncResult(1, 0, true));
+
         app(SyncUserUploads::class)();
         $this->assertSame(['dropbox', 'local_backup'], $health->check());
 
-        Process::fake();
         app(SyncUserUploads::class)();
         $this->assertSame([], $health->check());
     }
