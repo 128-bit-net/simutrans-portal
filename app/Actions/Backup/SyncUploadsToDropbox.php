@@ -25,6 +25,14 @@ class SyncUploadsToDropbox
     private const int MAX_SESSION_RESTARTS = 2;
 
     /**
+     * 1回のリクエストで送るサイズの範囲。小さすぎると往復が増えて25秒に収まらず、
+     * 大きすぎると本番PHPのmemory_limit(128MB)でチャンクを持てなくなる。
+     */
+    private const int MIN_CHUNK_BYTES = 4 * 1024 * 1024;
+
+    private const int MAX_CHUNK_BYTES = 32 * 1024 * 1024;
+
+    /**
      * Dropboxのcontent_hashの計算単位。
      */
     private const int CONTENT_HASH_BLOCK_BYTES = 4 * 1024 * 1024;
@@ -50,6 +58,7 @@ class SyncUploadsToDropbox
         $adopted = 0;
         $failed = 0;
         $failureCodes = [];
+        $failedPaths = [];
 
         foreach ($this->scanner->batches($this->source()) as $batch) {
             $rows = $this->repository->findByPaths(array_map(strval(...), array_keys($batch)));
@@ -61,7 +70,7 @@ class SyncUploadsToDropbox
                 }
 
                 if ($expired()) {
-                    return new UploadSyncResult($transferred, $failed, false, array_values(array_unique($failureCodes)), $adopted);
+                    return new UploadSyncResult($transferred, $failed, false, array_values(array_unique($failureCodes)), $adopted, $failedPaths);
                 }
 
                 try {
@@ -71,17 +80,64 @@ class SyncUploadsToDropbox
                     } elseif ($outcome === self::ADOPTED) {
                         $adopted++;
                     } elseif ($outcome === self::PARTIAL) {
-                        return new UploadSyncResult($transferred, $failed, false, $failureCodes, $adopted);
+                        return new UploadSyncResult($transferred, $failed, false, array_values(array_unique($failureCodes)), $adopted, $failedPaths);
                     }
                 } catch (Throwable $throwable) {
                     // 1つのファイルの失敗で後ろのファイルを止めない。障害の間も持ち時間で打ち切られる
                     $failed++;
                     $failureCodes[] = $this->failureCode($throwable);
+                    if (count($failedPaths) < UploadSyncResult::MAX_FAILED_PATHS) {
+                        $failedPaths[] = $path;
+                    }
                 }
             }
         }
 
-        return new UploadSyncResult($transferred, $failed, $failed === 0, array_values(array_unique($failureCodes)), $adopted);
+        return new UploadSyncResult($transferred, $failed, $failed === 0, array_values(array_unique($failureCodes)), $adopted, $failedPaths);
+    }
+
+    /**
+     * Dropboxのcontent_hash: 4MiBごとのSHA-256を連結してもう一度SHA-256にかけたもの。
+     * https://www.dropbox.com/developers/reference/content-hash
+     */
+    public function contentHash(string $absolute): string
+    {
+        $handle = @fopen($absolute, 'rb');
+        if ($handle === false) {
+            throw new RuntimeException('Failed to open the source file.');
+        }
+
+        try {
+            $digests = [];
+            while (! feof($handle)) {
+                $block = fread($handle, self::CONTENT_HASH_BLOCK_BYTES);
+                if ($block === false || $block === '') {
+                    break;
+                }
+
+                $digests[] = hash('sha256', $block, true);
+            }
+        } finally {
+            fclose($handle);
+        }
+
+        return self::combineBlockDigests($digests);
+    }
+
+    /**
+     * @param  list<string>  $digests  各ブロックのSHA-256(32バイトのバイナリ)
+     */
+    public static function combineBlockDigests(array $digests): string
+    {
+        return hash('sha256', implode('', $digests));
+    }
+
+    /**
+     * 下限。分割の動きを小さいファイルで確かめるテストが、サブクラスで下げる。
+     */
+    protected function minChunkBytes(): int
+    {
+        return self::MIN_CHUNK_BYTES;
     }
 
     /**
@@ -99,7 +155,7 @@ class SyncUploadsToDropbox
             return self::ADOPTED;
         }
 
-        $chunkBytes = max(1, (int) config('upload_backup.chunk_bytes'));
+        $chunkBytes = $this->chunkBytes();
         if ($size <= $chunkBytes) {
             $contents = @file_get_contents($absolute);
             if ($contents === false) {
@@ -138,7 +194,8 @@ class SyncUploadsToDropbox
                             return self::PARTIAL;
                         }
 
-                        $chunk = $this->readChunk($handle, $session['offset'], $chunkBytes);
+                        // 送信中にファイルが伸びても、記録する位置が台帳のサイズを超えないようにする
+                        $chunk = $this->readChunk($handle, $session['offset'], min($chunkBytes, $size - $session['offset']));
                         $this->gateway->sessionAppend($session['id'], $session['offset'], $chunk);
                         $session['offset'] += strlen($chunk);
                         $this->repository->saveSession($path, $session['id'], $session['offset'], $size, $mtime);
@@ -149,8 +206,10 @@ class SyncUploadsToDropbox
 
                     return self::SENT;
                 } catch (BadRequest $badRequest) {
-                    // 続けられない種類の失敗を台帳に残すと、次回以降も同じ呼び出しが失敗し続ける。先頭から送り直す
-                    if (! str_starts_with($badRequest->getMessage(), 'too_many_')) {
+                    // セッション自体が使えない(lookup_failed)ときだけ捨てて先頭から送り直す。
+                    // 容量不足・書き込み権限・パスの競合(path/*)や回数制限(too_many_*)は、
+                    // セッションに溜めた分は有効なので残し、次回は確定(finish)から続ける
+                    if ($badRequest->dropboxCode === 'lookup_failed') {
                         $this->repository->clearSession($path);
                     }
 
@@ -192,7 +251,7 @@ class SyncUploadsToDropbox
      */
     private function startSession(string $path, $handle, int $size, int $mtime, int $chunkBytes): array
     {
-        $chunk = $this->readChunk($handle, 0, $chunkBytes);
+        $chunk = $this->readChunk($handle, 0, min($chunkBytes, $size));
         $session = ['id' => $this->gateway->sessionStart($chunk), 'offset' => strlen($chunk)];
         $this->repository->saveSession($path, $session['id'], $session['offset'], $size, $mtime);
 
@@ -226,33 +285,6 @@ class SyncUploadsToDropbox
         return hash_equals($metadata['content_hash'], $this->contentHash($absolute));
     }
 
-    /**
-     * Dropboxのcontent_hash: 4MBごとのSHA-256を連結してもう一度SHA-256にかけたもの。
-     */
-    private function contentHash(string $absolute): string
-    {
-        $handle = @fopen($absolute, 'rb');
-        if ($handle === false) {
-            throw new RuntimeException('Failed to open the source file.');
-        }
-
-        try {
-            $blockHashes = '';
-            while (! feof($handle)) {
-                $block = fread($handle, self::CONTENT_HASH_BLOCK_BYTES);
-                if ($block === false || $block === '') {
-                    break;
-                }
-
-                $blockHashes .= hash('sha256', $block, true);
-            }
-        } finally {
-            fclose($handle);
-        }
-
-        return hash('sha256', $blockHashes);
-    }
-
     private function failureCode(Throwable $throwable): string
     {
         if ($throwable instanceof BadRequest && $throwable->dropboxCode !== null) {
@@ -260,6 +292,11 @@ class SyncUploadsToDropbox
         }
 
         return class_basename($throwable);
+    }
+
+    private function chunkBytes(): int
+    {
+        return max($this->minChunkBytes(), min(self::MAX_CHUNK_BYTES, (int) config('upload_backup.chunk_bytes')));
     }
 
     private function source(): string

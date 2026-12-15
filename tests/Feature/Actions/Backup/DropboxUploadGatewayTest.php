@@ -86,6 +86,30 @@ class DropboxUploadGatewayTest extends TestCase
         }
     }
 
+    public function test_finishing_an_already_finished_session_is_reported_as_a_lost_session(): void
+    {
+        // 確定直後に強制終了されて台帳に書けなかった後の再finish。Dropboxはlookup_failed/closedを返す
+        $body = '{"error_summary":"lookup_failed/closed/..","error":{".tag":"lookup_failed","lookup_failed":{".tag":"closed"}}}';
+        $gateway = $this->gateway([new Response(409, [], $body)]);
+
+        try {
+            $gateway->sessionFinish('sid-1', 20, 'Backup/a');
+            $this->fail('Expected UploadSessionLostException.');
+        } catch (UploadSessionLostException $exception) {
+            $this->assertNull($exception->correctOffset);
+        }
+    }
+
+    public function test_write_errors_on_finish_are_not_mistaken_for_a_lost_session(): void
+    {
+        // 保存先の不備(path/*)はセッションの問題ではない。path/not_foundもセッション切れと取り違えない
+        $body = '{"error_summary":"path/not_found/..","error":{".tag":"path","path":{".tag":"not_found"}}}';
+        $gateway = $this->gateway([new Response(409, [], $body)]);
+
+        $this->expectException(BadRequest::class);
+        $gateway->sessionFinish('sid-1', 20, 'Backup/a');
+    }
+
     public function test_other_dropbox_errors_are_not_swallowed(): void
     {
         $gateway = $this->gateway([new Response(409, [], '{"error_summary":"too_many_write_operations/..","error":{".tag":"too_many_write_operations"}}')]);
@@ -112,7 +136,7 @@ class DropboxUploadGatewayTest extends TestCase
         $stack = HandlerStack::create(new MockHandler([new Response(200, [], '{"name":"a.txt"}')]));
         $stack->push(Middleware::history($this->history));
         $adapter = new DropboxAdapter(new Client('token', new GuzzleClient(['handler' => $stack])));
-        Storage::set('dropbox', new FilesystemAdapter(new Filesystem($adapter), $adapter));
+        Storage::set(DropboxUploadGateway::DISK, new FilesystemAdapter(new Filesystem($adapter), $adapter));
 
         app(DropboxUploadGateway::class)->upload('/Backup/a.txt', 'hello');
 
@@ -128,8 +152,8 @@ class DropboxUploadGatewayTest extends TestCase
 
             throw new \RuntimeException('token endpoint down');
         });
-        config(['filesystems.disks.dropbox' => ['driver' => 'dropbox-failing']]);
-        Storage::forgetDisk('dropbox');
+        config(['filesystems.disks.'.DropboxUploadGateway::DISK => ['driver' => 'dropbox-failing']]);
+        Storage::forgetDisk(DropboxUploadGateway::DISK);
         $gateway = app(DropboxUploadGateway::class);
 
         foreach ([1, 2, 3] as $ignored) {

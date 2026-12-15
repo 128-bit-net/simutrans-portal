@@ -33,6 +33,7 @@ return [
     /*
      * Dropboxへ1回のリクエストで送る最大サイズ(byte)。これを超えるファイルは分割アップロードにする。
      * 本番PHPのmemory_limit(128MB)でチャンクを文字列として持てる大きさにする。
+     * 範囲は4MiB〜32MiB(SyncUploadsToDropboxが範囲に収める)。範囲外の値は端の値になる。
      */
     'chunk_bytes' => (int) env('UPLOAD_BACKUP_CHUNK_BYTES', 8 * 1024 * 1024),
 ];

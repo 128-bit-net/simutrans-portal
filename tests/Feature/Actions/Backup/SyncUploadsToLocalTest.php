@@ -85,6 +85,22 @@ class SyncUploadsToLocalTest extends TestCase
         $this->assertTrue($second->complete);
     }
 
+    public function test_failed_files_are_reported_by_path_and_do_not_stop_the_others(): void
+    {
+        $this->writeSource('1/a.txt', 'aaa', 1_700_000_000);
+        $this->writeSource('1/b.txt', 'bbb', 1_700_000_000);
+        // 複製先に同じ名前のディレクトリがあり、置き換えられない
+        File::ensureDirectoryExists($this->destination.'/1/a.txt');
+
+        $result = $this->sync();
+
+        $this->assertSame(1, $result->failed);
+        $this->assertSame(1, $result->transferred);
+        $this->assertFalse($result->complete);
+        $this->assertSame(['1/a.txt'], $result->failedPaths);
+        $this->assertSame(['RuntimeException'], $result->failureCodes);
+    }
+
     public function test_missing_source_is_complete_with_nothing_to_do(): void
     {
         File::deleteDirectory($this->source);

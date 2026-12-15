@@ -115,6 +115,7 @@ class SyncUserUploads
             'adopted' => $result?->adopted,
             'failed' => $result?->failed,
             'failure_codes' => $result?->failureCodes,
+            'failed_paths' => $result?->failedPaths,
         ]);
 
         return $result;

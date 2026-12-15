@@ -20,6 +20,12 @@ use Throwable;
  */
 class DropboxUploadGateway
 {
+    /**
+     * 毎日のspatieバックアップが使う'dropbox'ディスクと同じ認証で、通信にタイムアウトを付けたディスク。
+     * 25秒の持ち時間は通信の途中では効かないため、1回の通信を短く切る。毎日のバックアップは大きいzipを送るので、タイムアウトを共有しない。
+     */
+    public const string DISK = 'dropbox_upload';
+
     private ?Throwable $clientFailure = null;
 
     public function __construct(private ?Client $client = null) {}
@@ -90,12 +96,14 @@ class DropboxUploadGateway
         try {
             $call();
         } catch (BadRequest $badRequest) {
+            // error_summaryは「lookup_failed/closed/..」の形。path/not_found(保存先のエラー)などをセッション切れと取り違えない
             $message = $badRequest->getMessage();
-            if (str_contains($message, 'incorrect_offset')) {
+            if (str_starts_with($message, 'lookup_failed/incorrect_offset')) {
                 throw new UploadSessionLostException($this->correctOffset($badRequest));
             }
 
-            if (str_contains($message, 'not_found')) {
+            // closed: 確定(finish)済みのセッションへ再度finishした(確定直後に強制終了された)場合
+            if (str_starts_with($message, 'lookup_failed/not_found') || str_starts_with($message, 'lookup_failed/closed')) {
                 throw new UploadSessionLostException;
             }
 
@@ -135,7 +143,7 @@ class DropboxUploadGateway
         }
 
         try {
-            $adapter = Storage::disk('dropbox')->getAdapter();
+            $adapter = Storage::disk(self::DISK)->getAdapter();
             if (! $adapter instanceof DropboxAdapter) {
                 throw new RuntimeException('The dropbox disk does not use the Dropbox adapter.');
             }

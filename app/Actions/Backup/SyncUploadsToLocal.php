@@ -26,6 +26,7 @@ class SyncUploadsToLocal
         $transferred = 0;
         $failed = 0;
         $failureCodes = [];
+        $failedPaths = [];
 
         foreach ($this->scanner->batches($source) as $batch) {
             foreach ($batch as $path => $file) {
@@ -36,7 +37,7 @@ class SyncUploadsToLocal
                 }
 
                 if ($expired()) {
-                    return new UploadSyncResult($transferred, $failed, false, array_values(array_unique($failureCodes)));
+                    return new UploadSyncResult($transferred, $failed, false, array_values(array_unique($failureCodes)), 0, $failedPaths);
                 }
 
                 try {
@@ -45,11 +46,14 @@ class SyncUploadsToLocal
                 } catch (Throwable $throwable) {
                     $failed++;
                     $failureCodes[] = class_basename($throwable);
+                    if (count($failedPaths) < UploadSyncResult::MAX_FAILED_PATHS) {
+                        $failedPaths[] = $path;
+                    }
                 }
             }
         }
 
-        return new UploadSyncResult($transferred, $failed, $failed === 0, array_values(array_unique($failureCodes)));
+        return new UploadSyncResult($transferred, $failed, $failed === 0, array_values(array_unique($failureCodes)), 0, $failedPaths);
     }
 
     private function isUpToDate(string $target, int $size, int $mtime): bool

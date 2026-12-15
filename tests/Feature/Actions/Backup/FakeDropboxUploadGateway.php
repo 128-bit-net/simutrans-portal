@@ -10,6 +10,13 @@ use RuntimeException;
 
 /**
  * Dropboxの代わりにメモリ上へ保存する。位置の食い違い・セッション切れもDropbox同様に返す。
+ *
+ * 本物のDropboxとの違い(このFakeで通ったことが、本物で通ることを保証しない点):
+ * - 本物はUploadSessionLostExceptionではなくBadRequest(lookup_failed/*)を返し、DropboxUploadGatewayが読み替える。
+ *   読み替えの正しさはDropboxUploadGatewayTestとSyncUploadsToDropboxTest::test_closed_*(本物のゲートウェイ+偽の応答)で確かめる。
+ * - 確定(finish)済みのセッションは、本物では残って`closed`を返す。ここでは消して「見つからない」を返す(どちらもLostに読み替わり、同じ扱いになる)。
+ * - 確定が`path/*`で失敗した場合、本物ではセッションとその内容が残る。ここでもfinishFailureを投げるだけでセッションを消さない点は同じ。
+ * - 本物はセッションの有効期限(約1週間)・チャンクの大きさの上限・同時実行の制限・通信の遅さ/タイムアウトを持つが、ここでは再現しない。
  */
 class FakeDropboxUploadGateway extends DropboxUploadGateway
 {
@@ -26,6 +33,9 @@ class FakeDropboxUploadGateway extends DropboxUploadGateway
 
     /** sessionFinishで投げる例外(1回だけ) */
     public ?\Throwable $finishFailure = null;
+
+    /** sessionAppendが成功した直後に呼ぶ(送信中のファイルの変化を再現する) */
+    public ?\Closure $afterAppend = null;
 
     private int $sessionCounter = 0;
 
@@ -70,6 +80,9 @@ class FakeDropboxUploadGateway extends DropboxUploadGateway
         $this->calls[] = 'append:'.$offset;
         $this->assertOffset($sessionId, $offset);
         $this->sessions[$sessionId] .= $chunk;
+        if ($this->afterAppend instanceof \Closure) {
+            ($this->afterAppend)();
+        }
     }
 
     #[\Override]

@@ -75,6 +75,17 @@ return [
             'appKey' => env('DROPBOX_APP_KEY'),
             'appSecret' => env('DROPBOX_APP_SECRET'),
         ],
+        // ユーザーアップロードの差分同期用。'dropbox'と同じ認証で、1回の通信を短く切る(DropboxUploadGateway)
+        'dropbox_upload' => [
+            'driver' => 'dropbox',
+            'refreshToken' => env('DROPBOX_REFRESH_TOKEN'),
+            'appKey' => env('DROPBOX_APP_KEY'),
+            'appSecret' => env('DROPBOX_APP_SECRET'),
+            'timeout' => 20,
+            'connectTimeout' => 5,
+            // 429・5xx・接続失敗の再試行は1回まで(既定は3回)。時間を使い切る前に、次の実行へ回す
+            'retries' => 1,
+        ],
         'ftp' => [
             'driver' => 'ftp',
             'host' => 'simutrans.sakura.ne.jp',

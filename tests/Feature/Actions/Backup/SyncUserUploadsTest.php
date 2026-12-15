@@ -86,7 +86,7 @@ class SyncUserUploadsTest extends TestCase
 
     public function test_file_failures_fail_the_run_but_the_other_destination_still_runs(): void
     {
-        $this->destinations(new UploadSyncResult(1, 2, false, ['BadRequest:path']), new UploadSyncResult(5, 0, true));
+        $this->destinations(new UploadSyncResult(1, 2, false, ['BadRequest:path'], 0, ['1/a.txt', '1/b.txt']), new UploadSyncResult(5, 0, true));
 
         $exception = $this->assertRunFails();
 
@@ -95,6 +95,8 @@ class SyncUserUploadsTest extends TestCase
         $this->assertSame(['local_backup'], $this->successfulDestinations);
         $this->assertSame('failed', $this->records[1]['context']['status']);
         $this->assertSame(['BadRequest:path'], $this->records[1]['context']['failure_codes']);
+        // 失敗したファイルを特定できるように、相対パスをログに残す
+        $this->assertSame(['1/a.txt', '1/b.txt'], $this->records[1]['context']['failed_paths']);
     }
 
     public function test_exception_in_a_destination_is_logged_without_its_message_and_other_destination_still_runs(): void

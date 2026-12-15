@@ -150,11 +150,12 @@ php artisan attachment:strip-image-metadata --execute
 - Dropbox へは `spatie/dropbox-api` で送る。送信済みかどうかは DB の台帳 `upload_backup_files`（パス・サイズ・更新時刻）で決め、Dropbox 側の一覧は取らない。サイズか更新時刻が変わったファイルは上書きで送り直す。
 - 台帳が空のファイルは、Dropbox に同じ内容（`content_hash` 一致）があれば送らず台帳に記録する。台帳の導入前に rclone で送った分はこれで追いつく。
 - 1 つの宛先に使う時間は約 25 秒（`UPLOAD_BACKUP_MAX_DURATION_SECONDS`）。次のファイル・次の分割へ進む前に確認するので、実際はこれに 1 回の送信分が足される。残りは次の回で続きから送る。
-- 8MB（`UPLOAD_BACKUP_CHUNK_BYTES`）を超えるファイルは Dropbox の分割アップロード（upload session）で送り、セッションと送信済みの位置を 1 分割ごとに台帳へ書く。打ち切られても強制終了されても、次の回はその位置から続ける（セッションが切れていたら先頭から）。
+- 8MB（`UPLOAD_BACKUP_CHUNK_BYTES`。4〜32MiB に収める）を超えるファイルは Dropbox の分割アップロード（upload session）で送り、セッションと送信済みの位置を 1 分割ごとに台帳へ書く。打ち切られても強制終了されても、次の回はその位置から続ける（セッションが切れていたら先頭から）。確定（finish）が容量不足・権限・パスの競合（`path/*`）で失敗したときはセッションを残し、次の回は確定だけをやり直す。セッション自体が使えない（`lookup_failed/*`）ときだけ捨てて先頭から送り直す。
+- Dropbox への通信は `dropbox_upload` ディスク（`config/filesystems.php`。認証は毎日のバックアップの `dropbox` ディスクと同じ）で、接続 5 秒・全体 20 秒のタイムアウトと再試行 1 回を付ける。毎日のバックアップは大きい zip を送るので、タイムアウトを共有しない。
 - 同期元で消えたファイルは Dropbox にもローカルの複製先にも残す（[ADR-0007](../../docs/adr/0007-purge-soft-deleted-data.md)）。
 - ローカルの複製先は `backups/user-uploads`。サイズと更新時刻が同じファイルは飛ばす。
 - 保存先ごとに「同期元の全ファイルが揃った」回だけ `UploadBackupHealth` の最終成功時刻を更新する。時間切れで残りがある回は更新しない。
-- 実行の記録は `storage/logs/backup-sync-*.log`（開始・終了、状態、転送数、失敗の種類）。Dropbox の応答本文や例外メッセージは認証情報を含みうるので書かない。
+- 実行の記録は `storage/logs/backup-sync-*.log`（開始・終了、状態、転送数、失敗の種類、失敗したファイルの相対パス先頭 5 件）。Dropbox の応答本文や例外メッセージは認証情報を含みうるので書かない。
 
 DB のバックアップ（`backup:run`・`backup:clean`）は `spatie/laravel-backup` のコマンドです。
 
