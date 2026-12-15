@@ -132,6 +132,10 @@ class ProductionCacheStoresTest extends TestCase
         $this->assertSame($before, $this->databaseCacheCount());
     }
 
+    /**
+     * Fortify 1.45.0 で、使用済みの記録がコードごと(fortify.2fa_codes.*)から
+     * 秘密鍵ごとの最終タイムステップ(fortify.2fa_timestep.*)に変わった。
+     */
     public function test_二要素認証の使用済みコードはfileに記録され同じコードの再利用は拒否される(): void
     {
         $before = $this->databaseCacheCount();
@@ -141,7 +145,7 @@ class ProductionCacheStoresTest extends TestCase
         $provider = $this->app->make(TwoFactorAuthenticationProviderContract::class);
 
         $this->assertTrue($provider->verify($secret, $code));
-        $this->assertTrue(Cache::store('file')->has('fortify.2fa_codes.'.md5($code)));
+        $this->assertTrue(Cache::store('file')->has('fortify.2fa_timestep.'.hash_hmac('sha256', $secret, (string) config('app.key'))));
         $this->assertFalse($provider->verify($secret, $code));
         $this->assertSame($before, $this->databaseCacheCount());
     }
