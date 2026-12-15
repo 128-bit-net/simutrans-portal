@@ -251,11 +251,25 @@ class SyncUploadsToDropboxTest extends TestCase
         $this->assertFalse($result->complete);
     }
 
-    public function test_session_that_dropbox_can_no_longer_use_is_discarded_so_the_next_run_starts_over(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unusableSessionProvider(): array
+    {
+        return [
+            'finish: lookup_failed' => ['{"error_summary":"lookup_failed/too_large/..","error":{".tag":"lookup_failed"}}'],
+            'append: not_closed' => ['{"error_summary":"not_closed/..","error":{".tag":"not_closed"}}'],
+            'append: too_large' => ['{"error_summary":"too_large/..","error":{".tag":"too_large"}}'],
+            'append: concurrent session' => ['{"error_summary":"concurrent_session_invalid_offset/..","error":{".tag":"concurrent_session_invalid_offset"}}'],
+        ];
+    }
+
+    #[DataProvider('unusableSessionProvider')]
+    public function test_session_that_dropbox_can_no_longer_use_is_discarded_so_the_next_run_starts_over(string $body): void
     {
         $contents = str_repeat('0123456789', 5);
         $this->writeSource('1/big.bin', $contents, 1_700_000_000);
-        $this->gateway->finishFailure = new BadRequest(new Response(409, [], '{"error_summary":"lookup_failed/too_large/..","error":{".tag":"lookup_failed"}}'));
+        $this->gateway->finishFailure = new BadRequest(new Response(409, [], $body));
 
         $failed = $this->sync();
 

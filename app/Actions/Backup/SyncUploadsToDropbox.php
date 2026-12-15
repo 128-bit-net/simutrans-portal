@@ -206,10 +206,10 @@ class SyncUploadsToDropbox
 
                     return self::SENT;
                 } catch (BadRequest $badRequest) {
-                    // セッション自体が使えない(lookup_failed)ときだけ捨てて先頭から送り直す。
+                    // セッション自体が使えないときだけ捨てて先頭から送り直す。
                     // 容量不足・書き込み権限・パスの競合(path/*)や回数制限(too_many_*)は、
                     // セッションに溜めた分は有効なので残し、次回は確定(finish)から続ける
-                    if ($badRequest->dropboxCode === 'lookup_failed') {
+                    if ($this->isSessionUnusable($badRequest)) {
                         $this->repository->clearSession($path);
                     }
 
@@ -292,6 +292,20 @@ class SyncUploadsToDropbox
         }
 
         return class_basename($throwable);
+    }
+
+    /**
+     * Dropboxが分割アップロードのセッションそのものを使えないと返したか。
+     * finishでは「lookup_failed」、appendではその中身(not_closed・too_large・concurrent_session_*など)が直接返る。
+     * incorrect_offset・not_found・closedはゲートウェイがセッション喪失に読み替えるので、ここへは来ない。
+     */
+    private function isSessionUnusable(BadRequest $badRequest): bool
+    {
+        $code = (string) $badRequest->dropboxCode;
+
+        return $code === 'lookup_failed'
+            || in_array($code, ['not_closed', 'too_large'], true)
+            || str_starts_with($code, 'concurrent_session_');
     }
 
     private function chunkBytes(): int

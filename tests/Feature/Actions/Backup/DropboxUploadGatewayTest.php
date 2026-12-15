@@ -62,7 +62,8 @@ class DropboxUploadGatewayTest extends TestCase
 
     public function test_incorrect_offset_carries_the_position_dropbox_expects(): void
     {
-        $body = '{"error_summary":"lookup_failed/incorrect_offset/..","error":{".tag":"lookup_failed","lookup_failed":{".tag":"incorrect_offset","correct_offset":30}}}';
+        // appendでは、セッションの不備がそのままの形(incorrect_offset)で返る
+        $body = '{"error_summary":"incorrect_offset/..","error":{".tag":"incorrect_offset","correct_offset":30}}';
         $gateway = $this->gateway([new Response(409, [], $body)]);
 
         try {
@@ -73,10 +74,33 @@ class DropboxUploadGatewayTest extends TestCase
         }
     }
 
+    public function test_incorrect_offset_on_finish_is_nested_in_lookup_failed(): void
+    {
+        $body = '{"error_summary":"lookup_failed/incorrect_offset/..","error":{".tag":"lookup_failed","lookup_failed":{".tag":"incorrect_offset","correct_offset":30}}}';
+        $gateway = $this->gateway([new Response(409, [], $body)]);
+
+        try {
+            $gateway->sessionFinish('sid-1', 20, 'Backup/a');
+            $this->fail('Expected UploadSessionLostException.');
+        } catch (UploadSessionLostException $exception) {
+            $this->assertSame(30, $exception->correctOffset);
+        }
+    }
+
     public function test_expired_session_is_reported_without_a_position(): void
     {
-        $body = '{"error_summary":"lookup_failed/not_found/..","error":{".tag":"lookup_failed","lookup_failed":{".tag":"not_found"}}}';
-        $gateway = $this->gateway([new Response(409, [], $body)]);
+        // append(not_found)とfinish(lookup_failed/not_found)の両方
+        $gateway = $this->gateway([
+            new Response(409, [], '{"error_summary":"not_found/..","error":{".tag":"not_found"}}'),
+            new Response(409, [], '{"error_summary":"lookup_failed/not_found/..","error":{".tag":"lookup_failed","lookup_failed":{".tag":"not_found"}}}'),
+        ]);
+
+        try {
+            $gateway->sessionAppend('sid-1', 20, 'abc');
+            $this->fail('Expected UploadSessionLostException.');
+        } catch (UploadSessionLostException $exception) {
+            $this->assertNull($exception->correctOffset);
+        }
 
         try {
             $gateway->sessionFinish('sid-1', 20, 'Backup/a');
@@ -88,9 +112,11 @@ class DropboxUploadGatewayTest extends TestCase
 
     public function test_finishing_an_already_finished_session_is_reported_as_a_lost_session(): void
     {
-        // 確定直後に強制終了されて台帳に書けなかった後の再finish。Dropboxはlookup_failed/closedを返す
-        $body = '{"error_summary":"lookup_failed/closed/..","error":{".tag":"lookup_failed","lookup_failed":{".tag":"closed"}}}';
-        $gateway = $this->gateway([new Response(409, [], $body)]);
+        // 確定直後に強制終了されて台帳に書けなかった後の再finish。Dropboxはlookup_failed/closedを返す(appendならclosed)
+        $gateway = $this->gateway([
+            new Response(409, [], '{"error_summary":"lookup_failed/closed/..","error":{".tag":"lookup_failed","lookup_failed":{".tag":"closed"}}}'),
+            new Response(409, [], '{"error_summary":"closed/..","error":{".tag":"closed"}}'),
+        ]);
 
         try {
             $gateway->sessionFinish('sid-1', 20, 'Backup/a');
@@ -98,6 +124,9 @@ class DropboxUploadGatewayTest extends TestCase
         } catch (UploadSessionLostException $exception) {
             $this->assertNull($exception->correctOffset);
         }
+
+        $this->expectException(UploadSessionLostException::class);
+        $gateway->sessionAppend('sid-1', 20, 'abc');
     }
 
     public function test_write_errors_on_finish_are_not_mistaken_for_a_lost_session(): void

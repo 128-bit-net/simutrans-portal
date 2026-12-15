@@ -96,14 +96,15 @@ class DropboxUploadGateway
         try {
             $call();
         } catch (BadRequest $badRequest) {
-            // error_summaryは「lookup_failed/closed/..」の形。path/not_found(保存先のエラー)などをセッション切れと取り違えない
-            $message = $badRequest->getMessage();
-            if (str_starts_with($message, 'lookup_failed/incorrect_offset')) {
+            // セッションの不備は、appendでは「incorrect_offset/..」、finishでは「lookup_failed/incorrect_offset/..」の形で返る。
+            // 先頭で判定し、path/not_found(保存先のエラー)などをセッション切れと取り違えない
+            $summary = preg_replace('#^lookup_failed/#', '', $badRequest->getMessage()) ?? '';
+            if (str_starts_with($summary, 'incorrect_offset')) {
                 throw new UploadSessionLostException($this->correctOffset($badRequest));
             }
 
             // closed: 確定(finish)済みのセッションへ再度finishした(確定直後に強制終了された)場合
-            if (str_starts_with($message, 'lookup_failed/not_found') || str_starts_with($message, 'lookup_failed/closed')) {
+            if (str_starts_with($summary, 'not_found') || str_starts_with($summary, 'closed')) {
                 throw new UploadSessionLostException;
             }
 
