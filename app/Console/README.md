@@ -153,7 +153,7 @@ php artisan attachment:strip-image-metadata --execute
 - 8MB（`UPLOAD_BACKUP_CHUNK_BYTES`。4〜32MiB に収める）を超えるファイルは Dropbox の分割アップロード（upload session）で送り、セッションと送信済みの位置を 1 分割ごとに台帳へ書く。打ち切られても強制終了されても、次の回はその位置から続ける（セッションが切れていたら先頭から）。確定（finish）が容量不足・権限・パスの競合（`path/*`）で失敗したときはセッションを残し、次の回は確定だけをやり直す。セッション自体が使えない（`lookup_failed/*`）ときだけ捨てて先頭から送り直す。
 - Dropbox への通信は `dropbox_upload` ディスク（`config/filesystems.php`。認証は毎日のバックアップの `dropbox` ディスクと同じ）で、接続 5 秒・全体 20 秒のタイムアウトと再試行 1 回を付ける。毎日のバックアップは大きい zip を送るので、タイムアウトを共有しない。
 - 同期元で消えたファイルは Dropbox にもローカルの複製先にも残す（[ADR-0007](../../docs/adr/0007-purge-soft-deleted-data.md)）。
-- Dropbox の同期先は、DB バックアップのフォルダ（`config('backup.backup.name')`）の外に置く（`UPLOAD_BACKUP_DROPBOX_PATH`、既定は `<APP_NAME> uploads`）。中に置くと、`backup:clean` が配下の zip を古いバックアップとして削除し、台帳は送信済みのままなので送り直されない。
+- Dropbox の同期先は、DB バックアップのフォルダ（`config('backup.backup.name')`）の外に置く（`UPLOAD_BACKUP_DROPBOX_PATH`、既定は `<APP_NAME> uploads`）。中に置くと、`backup:clean` が配下の zip を古いバックアップとして削除し、台帳は送信済みのままなので送り直されない。中を指している（またはバックアップ名が空の）場合、同期は何も送らずに失敗する（`finished` ログの `exception_class` が `UploadBackupDestinationUnsafeException`）。
 - ローカルの複製先は `backups/user-uploads`。サイズと更新時刻が同じファイルは飛ばす。
 - 保存先ごとに「同期元の全ファイルが揃った」回だけ `UploadBackupHealth` の最終成功時刻を更新する。時間切れで残りがある回は更新しない。
 - 実行の記録は `storage/logs/backup-sync-*.log`（開始・終了、状態、転送数、失敗の種類、失敗したファイルの相対パス先頭 5 件）。Dropbox の応答本文や例外メッセージは認証情報を含みうるので書かない。

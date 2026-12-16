@@ -8,6 +8,7 @@ use App\Actions\Backup\DropboxUploadGateway;
 use App\Actions\Backup\SyncUploadsToDropbox;
 use App\Actions\Backup\UploadSourceScanner;
 use App\Actions\Backup\UploadSyncResult;
+use App\Exceptions\UploadBackupDestinationUnsafeException;
 use App\Models\UploadBackupFile;
 use App\Repositories\UploadBackupFileRepository;
 use GuzzleHttp\Client as GuzzleClient;
@@ -467,6 +468,43 @@ class SyncUploadsToDropboxTest extends TestCase
         $this->assertSame(1, $result->transferred);
         $this->assertFalse($result->complete);
         $this->assertSame(0, $result->failed);
+    }
+
+    #[DataProvider('destinationsInsideBackupFolder')]
+    public function test_nothing_is_sent_when_the_destination_is_inside_the_backup_folder(string $backupName, string $destination): void
+    {
+        config(['backup.backup.name' => $backupName, 'upload_backup.dropbox_path' => $destination]);
+        $this->writeSource('1/a.zip', 'hello', 1_700_000_000);
+
+        try {
+            $this->sync();
+            $this->fail('バックアップのフォルダの中には送らない');
+        } catch (UploadBackupDestinationUnsafeException) {
+        }
+
+        $this->assertSame([], $this->gateway->calls);
+        $this->assertSame(0, UploadBackupFile::query()->count());
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function destinationsInsideBackupFolder(): array
+    {
+        return [
+            '中のフォルダ' => ['Portal', 'Portal/user-uploads'],
+            '大文字小文字違い' => ['Portal', 'portal/User-Uploads'],
+            '余分なスラッシュ' => ['Portal/', '//Portal//user-uploads'],
+            'フォルダそのもの' => ['Portal', 'Portal'],
+            'バックアップ名が空' => ['', 'uploads'],
+        ];
+    }
+
+    public function test_a_sibling_folder_that_starts_with_the_backup_name_is_allowed(): void
+    {
+        config(['backup.backup.name' => 'Portal', 'upload_backup.dropbox_path' => 'Portal uploads']);
+        $this->writeSource('1/a.zip', 'hello', 1_700_000_000);
+
+        $this->assertSame(1, $this->sync()->transferred);
+        $this->assertSame('hello', $this->gateway->files['/Portal uploads/1/a.zip']);
     }
 
     /**
