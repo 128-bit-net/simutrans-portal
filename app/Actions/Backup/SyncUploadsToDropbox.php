@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Backup;
 
+use App\Exceptions\UploadBackupDestinationUnsafeException;
 use App\Exceptions\UploadSessionLostException;
 use App\Models\UploadBackupFile;
 use App\Repositories\UploadBackupFileRepository;
@@ -51,9 +52,13 @@ class SyncUploadsToDropbox
 
     /**
      * @param  Closure(): bool  $expired  この実行の持ち時間を使い切ったか
+     *
+     * @throws UploadBackupDestinationUnsafeException
      */
     public function __invoke(Closure $expired): UploadSyncResult
     {
+        $this->assertDestinationOutsideBackupFolder();
+
         $transferred = 0;
         $adopted = 0;
         $failed = 0;
@@ -311,6 +316,26 @@ class SyncUploadsToDropbox
     private function chunkBytes(): int
     {
         return max($this->minChunkBytes(), min(self::MAX_CHUNK_BYTES, (int) config('upload_backup.chunk_bytes')));
+    }
+
+    /**
+     * spatie/laravel-backupのフォルダ(backup.backup.name)の中は、backup:cleanがzipを削除する。
+     * 設定の誤りで中を指したまま送らないようにする。Dropboxは大文字小文字を区別しない。
+     * 名前が空の場合はルート全体が掃除の対象になる。
+     */
+    private function assertDestinationOutsideBackupFolder(): void
+    {
+        $backupFolder = $this->comparablePath((string) config('backup.backup.name'));
+        $destination = $this->comparablePath((string) config('upload_backup.dropbox_path'));
+
+        if ($backupFolder === '' || $destination === $backupFolder || str_starts_with($destination, $backupFolder.'/')) {
+            throw new UploadBackupDestinationUnsafeException;
+        }
+    }
+
+    private function comparablePath(string $path): string
+    {
+        return mb_strtolower(trim((string) preg_replace('#/+#', '/', $path), '/'));
     }
 
     private function source(): string
