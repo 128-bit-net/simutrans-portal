@@ -12,9 +12,12 @@ return [
      * Dropbox側の同期先(Dropboxのルートからのパス)。
      * 認証情報はfilesystems.php の 'dropbox' ディスクと同じもの
      * (DROPBOX_APP_KEY/DROPBOX_APP_SECRET/DROPBOX_REFRESH_TOKEN)を使う。
-     * フォルダ名はspatie/laravel-backupが使う名前空間(config('backup.backup.name'))に合わせる。
+     *
+     * spatie/laravel-backupのフォルダ(config('backup.backup.name'))の中には置かないこと。
+     * backup:cleanは配下のzipをすべて古いDBバックアップとみなして削除する。台帳は送信済みのままなので
+     * 消えたファイルは送り直されない。
      */
-    'dropbox_path' => env('UPLOAD_BACKUP_DROPBOX_PATH', config('backup.backup.name').'/user-uploads'),
+    'dropbox_path' => env('UPLOAD_BACKUP_DROPBOX_PATH', config('backup.backup.name').' uploads'),
 
     /*
      * ユーザーアップロードファイルのローカル側の複製先。
