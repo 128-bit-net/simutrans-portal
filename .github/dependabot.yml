@@ -34,3 +34,11 @@ updates:
       composer:
         patterns:
           - "*"
+    # guzzle 8 は guzzle 7 限定の依存が残り上げられない（上流待ち）。
+    # spatie/laravel-backup 10.4 以降は PHP ^8.4 必須で、本番の PHP 8.3 と両立しない（インフラ依存）。
+    # 解除条件: 依存が guzzle 8 に対応したら / 本番の PHP が 8.4 以上になったら、それぞれ ignore を外す（docs/dependency-debt.md 参照）。
+    ignore:
+      - dependency-name: "guzzlehttp/guzzle"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "spatie/laravel-backup"
+        versions: [">= 10.4"]
