@@ -12,6 +12,7 @@ const Target = ({ show = true, ...options }: Props) => {
 };
 
 let top = 0;
+const originalInnerHeight = window.innerHeight;
 
 describe("useFillViewportHeight", () => {
   beforeEach(() => {
@@ -24,6 +25,7 @@ describe("useFillViewportHeight", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    window.innerHeight = originalInnerHeight;
   });
 
   it("要素の位置から画面の下端までの高さにし、ページの下余白を残す", () => {

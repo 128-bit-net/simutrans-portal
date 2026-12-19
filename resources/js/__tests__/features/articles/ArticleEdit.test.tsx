@@ -116,8 +116,10 @@ describe("ArticleEdit", () => {
   });
 
   it("編集欄・プレビュー欄と保存操作を画面の高さに収め、保存操作を下端に固定する", () => {
+    const originalInnerHeight = window.innerHeight;
     window.innerHeight = 800;
     const { container } = render(<ArticleEdit />);
+    window.innerHeight = originalInnerHeight;
 
     const editPanel = container.querySelector("#article-edit-panel")!;
     const editor = editPanel.parentElement!.parentElement!;
