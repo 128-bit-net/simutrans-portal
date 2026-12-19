@@ -167,7 +167,7 @@ describe("ArticleEdit", () => {
       );
     });
 
-    it("知らない操作やクエリなしでは何も表示せず、クエリも触らない", () => {
+    it("クエリに saved が無ければ何も表示せず、クエリも触らない", () => {
       const replaceState = openWith("?other=1");
       render(<ArticleEdit />);
 
