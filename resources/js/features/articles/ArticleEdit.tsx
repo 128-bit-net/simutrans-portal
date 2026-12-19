@@ -35,15 +35,14 @@ const operationOf = (
     ? "update"
     : status;
 
+/**
+ * 保存後の再読み込みで ?saved=操作 を受け取り、その操作の結果を知らせる。
+ * ?updated=1 は使わない。共通レイアウトがそれを見てクエリごと消し、汎用の「更新しました」を出すため。
+ */
 const savedMessage = () => {
-  const params = new URLSearchParams(window.location.search);
-  const operation = params.get("saved");
-  if (
-    params.get("updated") === "1" &&
-    operation &&
-    Object.hasOwn(actions, operation)
-  ) {
-    return actions[operation as keyof typeof actions].result;
+  const operation = new URLSearchParams(window.location.search).get("saved");
+  if (operation && Object.hasOwn(actions, operation)) {
+    return actions[operation as Operation].result;
   }
 };
 
@@ -87,6 +86,13 @@ export const ArticleEdit = () => {
   const buttonLabel = (isSaving: boolean, label: string) =>
     isSaving ? "保存中…" : uploading ? "アップロード中…" : label;
 
+  // 再読み込みでまた知らせないよう、受け取ったクエリを消す
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("saved")) {
+      history.replaceState(history.state, "", window.location.pathname);
+    }
+  }, []);
+
   useEffect(() => {
     if (!isDirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -125,7 +131,7 @@ export const ArticleEdit = () => {
       window.location.replace(
         "/mypage/articles/edit/" +
           res.data.article_id +
-          "?updated=1&saved=" +
+          "?saved=" +
           operationOf(status, article.id, initialStatus)
       );
     } catch (error) {
