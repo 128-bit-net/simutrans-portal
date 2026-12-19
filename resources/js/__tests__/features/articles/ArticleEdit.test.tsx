@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { ArticleEdit } from "@/features/articles/ArticleEdit";
 import {
   useArticleEditor,
@@ -128,6 +128,59 @@ describe("ArticleEdit", () => {
     expect(
       screen.getByRole("button", { name: "公開内容を更新" }).closest(".sticky")
     ).toHaveClass("bottom-0");
+  });
+
+  describe("保存後の知らせ", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const openWith = (search: string) => {
+      window.location = {
+        replace: vi.fn(),
+        search,
+        pathname: "/mypage/articles/edit/1",
+      } as unknown as Location;
+      return vi.spyOn(history, "replaceState").mockImplementation(() => {});
+    };
+
+    it("?saved= の操作に応じた結果を表示し、再読み込みで再び出ないようクエリを消す", () => {
+      const replaceState = openWith("?saved=update");
+      render(<ArticleEdit />);
+
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "公開中の記事を更新しました。"
+      );
+      expect(replaceState).toHaveBeenCalledWith(
+        history.state,
+        "",
+        "/mypage/articles/edit/1"
+      );
+    });
+
+    it("操作ごとに違う結果を表示する", () => {
+      openWith("?saved=draft");
+      render(<ArticleEdit />);
+
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "下書きを保存しました。"
+      );
+    });
+
+    it("クエリに saved が無ければ何も表示せず、クエリも触らない", () => {
+      const replaceState = openWith("?other=1");
+      render(<ArticleEdit />);
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(replaceState).not.toHaveBeenCalled();
+    });
+
+    it("知らない操作名は表示しない", () => {
+      openWith("?saved=unknown");
+      render(<ArticleEdit />);
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
   });
 
   it("保存ボタンが表示される", () => {
@@ -269,7 +322,7 @@ describe("ArticleEdit", () => {
           should_notify: true,
         });
         expect(window.location.replace).toHaveBeenLastCalledWith(
-          "/mypage/articles/edit/41?updated=1&saved=publish"
+          "/mypage/articles/edit/41?saved=publish"
         );
       }
     );
@@ -288,7 +341,7 @@ describe("ArticleEdit", () => {
         )
       );
       expect(window.location.replace).toHaveBeenCalledWith(
-        "/mypage/articles/edit/41?updated=1&saved=draft"
+        "/mypage/articles/edit/41?saved=draft"
       );
     });
 
@@ -324,7 +377,7 @@ describe("ArticleEdit", () => {
           )
         );
         expect(window.location.replace).toHaveBeenCalledWith(
-          `/mypage/articles/edit/41?updated=1&saved=${status}`
+          `/mypage/articles/edit/41?saved=${status}`
         );
       }
     );
@@ -437,7 +490,7 @@ describe("ArticleEdit", () => {
 
     await waitFor(() => {
       expect(window.location.replace).toHaveBeenCalledWith(
-        "/mypage/articles/edit/123?updated=1&saved=update"
+        "/mypage/articles/edit/123?saved=update"
       );
     });
   });
