@@ -10,6 +10,7 @@ import { ArticleForm } from "./ArticleForm";
 import { handleError } from "@/lib/errorHandler";
 import Button from "@/components/ui/Button";
 import { canChoosePublish, StatusText } from "./utils/articleUtil";
+import { useFillViewportHeight } from "@/hooks/useFillViewportHeight";
 
 const actions = {
   draft: { label: "下書きを保存", result: "下書きを保存しました。" },
@@ -46,8 +47,14 @@ const savedMessage = () => {
   }
 };
 
+/** 画面がこれより低いときは、編集欄を縮めずページ全体をスクロールさせる */
+const MIN_EDITOR_HEIGHT = 240;
+
 export const ArticleEdit = () => {
   const contentRef = useRef<HTMLDivElement>(null);
+  const [editorRef, editorHeight] = useFillViewportHeight<HTMLDivElement>({
+    minHeight: MIN_EDITOR_HEIGHT,
+  });
   const saveInProgress = useRef(false);
   const saved = useRef(false);
   const article = useArticleEditor((s) => s.article);
@@ -179,71 +186,81 @@ export const ArticleEdit = () => {
         </span>
       </label>
 
-      <div className="flex flex-col gap-y-0 lg:grid lg:grid-cols-2 h-[calc(100vh-240px)]">
-        <div
-          ref={contentRef}
-          id="article-edit-panel"
-          aria-label="編集欄"
-          className={
-            "min-w-0 overflow-y-auto pr-4 pb-10 " +
-            (panel === "edit" ? "" : "hidden lg:block")
-          }
-        >
-          <fieldset disabled={saving} className="min-w-0">
-            <ArticleForm />
-          </fieldset>
+      {/* 編集欄とプレビュー欄だけをスクロールさせ、保存操作は画面の下端に置く */}
+      <div
+        ref={editorRef}
+        style={{ height: editorHeight }}
+        className="flex flex-col"
+      >
+        <div className="flex min-h-0 flex-1 flex-col gap-y-0 lg:grid lg:grid-cols-2">
+          <div
+            ref={contentRef}
+            id="article-edit-panel"
+            aria-label="編集欄"
+            className={
+              "min-w-0 overflow-y-auto pr-4 pb-10 " +
+              (panel === "edit" ? "" : "hidden lg:block")
+            }
+          >
+            <fieldset disabled={saving} className="min-w-0">
+              <ArticleForm />
+            </fieldset>
+          </div>
+          <div
+            id="article-preview-panel"
+            aria-label="プレビュー欄"
+            className={
+              "min-w-0 overflow-y-auto lg:pl-4 pb-10 v2-divider pt-4 lg:border-t-0 " +
+              (panel === "preview" ? "" : "hidden lg:block")
+            }
+          >
+            <ArticlePreview />
+          </div>
         </div>
-        <div
-          id="article-preview-panel"
-          aria-label="プレビュー欄"
-          className={
-            "min-w-0 overflow-y-auto lg:pl-4 pb-10 v2-divider pt-4 lg:border-t-0 " +
-            (panel === "preview" ? "" : "hidden lg:block")
-          }
-        >
-          <ArticlePreview />
-        </div>
-      </div>
-      <div className="v2-divider pt-4 space-y-2">
-        {error && (
-          <p role="alert" className="text-sm">
-            {error}
-          </p>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          {showPublishChoice ? (
-            <>
-              <Button
-                onClick={() => save("publish")}
-                size="lg"
-                disabled={saving || uploading}
-              >
-                {buttonLabel(savingStatus === "publish", actions.publish.label)}
-              </Button>
-              <Button
-                variant="subOutline"
-                onClick={() => save("draft")}
-                size="lg"
-                disabled={saving || uploading}
-              >
-                {buttonLabel(savingStatus === "draft", actions.draft.label)}
-              </Button>
-            </>
-          ) : (
-            <Button
-              onClick={() => save()}
-              size="lg"
-              disabled={saving || uploading}
-            >
-              {buttonLabel(saving, actions[operation].label)}
-            </Button>
+        <div className="sticky bottom-0 z-10 shrink-0 v2-divider bg-white pt-4 space-y-2">
+          {error && (
+            <p role="alert" className="text-sm">
+              {error}
+            </p>
           )}
-          <p className="text-sm text-c-sub">
-            {showPublishChoice
-              ? "予約投稿・非公開はステータス欄で選べます。"
-              : `保存後の状態は「${StatusText[article.status]}」です。`}
-            {isDirty && !saving && " 未保存の変更があります。"}
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            {showPublishChoice ? (
+              <>
+                <Button
+                  onClick={() => save("publish")}
+                  size="lg"
+                  disabled={saving || uploading}
+                >
+                  {buttonLabel(
+                    savingStatus === "publish",
+                    actions.publish.label
+                  )}
+                </Button>
+                <Button
+                  variant="subOutline"
+                  onClick={() => save("draft")}
+                  size="lg"
+                  disabled={saving || uploading}
+                >
+                  {buttonLabel(savingStatus === "draft", actions.draft.label)}
+                </Button>
+              </>
+            ) : (
+              <Button
+                onClick={() => save()}
+                size="lg"
+                disabled={saving || uploading}
+              >
+                {buttonLabel(saving, actions[operation].label)}
+              </Button>
+            )}
+            <p className="text-sm text-c-sub">
+              {showPublishChoice
+                ? "予約投稿・非公開はステータス欄で選べます。"
+                : `保存後の状態は「${StatusText[article.status]}」です。`}
+              {isDirty && !saving && " 未保存の変更があります。"}
+            </p>
+          </div>
         </div>
       </div>
     </>

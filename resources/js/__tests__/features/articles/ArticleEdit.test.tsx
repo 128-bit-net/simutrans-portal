@@ -115,6 +115,21 @@ describe("ArticleEdit", () => {
     expect(screen.getByTestId("article-preview")).toBeInTheDocument();
   });
 
+  it("編集欄・プレビュー欄と保存操作を画面の高さに収め、保存操作を下端に固定する", () => {
+    const originalInnerHeight = window.innerHeight;
+    window.innerHeight = 800;
+    const { container } = render(<ArticleEdit />);
+    window.innerHeight = originalInnerHeight;
+
+    const editPanel = container.querySelector("#article-edit-panel")!;
+    const editor = editPanel.parentElement!.parentElement!;
+    // jsdom では要素の位置が 0 なので、画面の高さからページの下余白を引いた高さになる
+    expect(editor.style.height).toBe("776px");
+    expect(
+      screen.getByRole("button", { name: "公開内容を更新" }).closest(".sticky")
+    ).toHaveClass("bottom-0");
+  });
+
   it("保存ボタンが表示される", () => {
     render(<ArticleEdit />);
 
