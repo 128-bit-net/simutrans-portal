@@ -5,6 +5,7 @@ import { createArticle } from "../../features/articles/utils/articleUtil";
 import { useArticleEditor } from "../../hooks/useArticleEditor";
 import { ArticleEdit } from "../../features/articles/ArticleEdit";
 import { AppWrapper } from "../../components/AppWrapper";
+import { useFillViewportHeight } from "../../hooks/useFillViewportHeight";
 
 const el = (id: string) => document.getElementById(id);
 const app = el("app-article-create");
@@ -33,6 +34,9 @@ if (app) {
     const user = useArticleEditor((s) => s.user);
 
     const [postType, setPostType] = useState<ArticlePostType | null>(null);
+    // 形式の選択中も本文を画面の下端まで伸ばし、本文の高さに合わせるマイページのメニューが短くならないようにする
+    const [selectAreaRef, selectAreaHeight] =
+      useFillViewportHeight<HTMLDivElement>();
     useEffect(() => {
       if (postType) {
         useArticleEditor.setState((state) => {
@@ -47,7 +51,11 @@ if (app) {
     }, [postType]);
 
     if (!postType || !article || !article.post_type) {
-      return <SelectPostType onClick={setPostType} />;
+      return (
+        <div ref={selectAreaRef} style={{ minHeight: selectAreaHeight }}>
+          <SelectPostType onClick={setPostType} />
+        </div>
+      );
     }
     return <ArticleEdit />;
   };

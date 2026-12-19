@@ -1,5 +1,6 @@
 @extends('layouts.mypage')
 @section('max-w', 'v2-page-lg')
+@section('fit-viewport', '1')
 @section('page-content')
   <div class="v2-page v2-page-lg">
     <script id="data-user" type="application/json">
