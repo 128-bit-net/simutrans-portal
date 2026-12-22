@@ -1,10 +1,6 @@
 import { useState } from "react";
 import { Pagination } from "@/components/layout/Pagination";
-import {
-  attachmentFilter,
-  compareAttachmentValues,
-  displaySize,
-} from "./attachmentUtil";
+import { attachmentFilter, displaySize } from "./attachmentUtil";
 import { twMerge } from "tailwind-merge";
 import { DataTable, DataTableHeader } from "@/components/layout/DataTable";
 import { format } from "date-fns";
@@ -16,6 +12,8 @@ import axios from "axios";
 import { handleError } from "@/lib/errorHandler";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
+import { useLatest } from "@/hooks/useLatest";
+import { useSortedPage } from "@/hooks/useSortedPage";
 
 type Props = {
   attachments: Attachment.MypageEdit[];
@@ -26,11 +24,6 @@ type Props = {
   selected: number | null;
   onSelectAttachment?: (attachment: Attachment.MypageEdit | null) => void;
   onChangeAttachments?: (attachments: Attachment.MypageEdit[]) => void;
-};
-
-type Sort = {
-  column: keyof Attachment.MypageEdit;
-  order: "asc" | "desc";
 };
 
 const headers: DataTableHeader<keyof Attachment.MypageEdit>[] = [
@@ -64,11 +57,7 @@ export const AttachmentTable = ({
   onChangeAttachments,
 }: Props) => {
   const [criteria, setCriteria] = useState("");
-  const [sort, setSort] = useState<Sort>({
-    column: "created_at",
-    order: "desc",
-  });
-  const [current, setCurrent] = useState(1);
+  const latestAttachments = useLatest(attachments);
 
   const filtered = attachmentFilter(
     attachments,
@@ -78,33 +67,15 @@ export const AttachmentTable = ({
     attachmentableType
   );
 
-  const totalPages = Math.ceil(filtered.length / limit);
-  // 削除などで件数が減り、総ページ数が今のページより小さくなっても空の表にしない（下限は1）
-  const page = Math.min(Math.max(current, 1), Math.max(totalPages, 1));
-  // state も丸めた値にそろえる。古いページ番号が残ると、件数が戻ったときに勝手にそのページへ移ってしまう
-  if (page !== current) {
-    setCurrent(page);
-  }
-
-  const sorted = filtered.sort((a, b) => {
-    const result = compareAttachmentValues(a[sort.column], b[sort.column]);
-    return sort.order === "asc" ? result : -result;
-  });
-
-  const onSort = (column: keyof Attachment.MypageEdit) => {
-    setSort((prev) =>
-      prev.column === column
-        ? { column, order: prev.order === "asc" ? "desc" : "asc" }
-        : { column, order: "asc" }
-    );
-    // 並べ替えると今のページに出る行は見ていたものと無関係になるので、新しい並びの先頭から見せる
-    setCurrent(1);
-  };
+  const { sorted, sort, onSort, page, totalPages, setPage, toFirstPage } =
+    useSortedPage(filtered, {
+      limit,
+      initialSort: { column: "created_at", order: "desc" },
+    });
 
   const onChangeCriteria = (value: string) => {
     setCriteria(value);
-    // 絞り込みの結果は1ページ目から見せる（2ページ目以降のままだと結果が空に見える）
-    setCurrent(1);
+    toFirstPage();
   };
 
   const handleDelete = async (attachmentId: number) => {
@@ -113,7 +84,7 @@ export const AttachmentTable = ({
         const res = await axios.delete(`/api/v2/attachments/${attachmentId}`);
         if (res.status === 200) {
           onChangeAttachments?.(
-            attachments.filter((a) => a.id !== attachmentId)
+            latestAttachments.current.filter((a) => a.id !== attachmentId)
           );
         }
       } catch (error) {
@@ -136,7 +107,7 @@ export const AttachmentTable = ({
           />
         </div>
         <div className="grow"></div>
-        <Pagination total={totalPages} current={page} onChange={setCurrent} />
+        <Pagination total={totalPages} current={page} onChange={setPage} />
       </div>
       <div className="v2-table-wrapper">
         <TextSub>

@@ -1,21 +1,17 @@
 import { useState } from "react";
 import { Pagination } from "@/components/layout/Pagination";
-import { compareTagValues, tagFilter } from "./tagUtil";
+import { tagFilter } from "./tagUtil";
 import { twMerge } from "tailwind-merge";
 import { DataTable, DataTableHeader } from "@/components/layout/DataTable";
 import TextSub from "@/components/ui/TextSub";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import { useSortedPage } from "@/hooks/useSortedPage";
 
 type Props = {
   tags: Tag.MypageEdit[];
   limit: number;
   onClick?: (tag: Tag.MypageEdit | Tag.New) => void;
-};
-
-type Sort = {
-  column: keyof Tag.MypageEdit;
-  order: "asc" | "desc";
 };
 
 const headers: DataTableHeader<keyof Tag.MypageEdit>[] = [
@@ -29,28 +25,18 @@ const headers: DataTableHeader<keyof Tag.MypageEdit>[] = [
 
 export const TagTable = ({ tags, limit, onClick }: Props) => {
   const [criteria, setCriteria] = useState("");
-  const [sort, setSort] = useState<Sort>({
-    column: "last_modified_at",
-    order: "desc",
-  });
-  const [current, setCurrent] = useState(1);
 
   const filtered = tagFilter(tags, criteria);
 
-  const totalPages = Math.ceil(filtered.length / limit);
-
-  const sorted = filtered.sort((a, b) => {
-    const result = compareTagValues(a[sort.column], b[sort.column]);
-    return sort.order === "asc" ? result : -result;
-  });
-
-  const onSort = (column: keyof Tag.MypageEdit) => {
-    setSort((prev) =>
-      prev.column === column
-        ? { column, order: prev.order === "asc" ? "desc" : "asc" }
-        : { column, order: "asc" }
-    );
-  };
+  const { sorted, sort, onSort, page, totalPages, setPage, toFirstPage } =
+    useSortedPage(filtered, {
+      limit,
+      initialSort: { column: "last_modified_at", order: "desc" },
+      getValue: (tag, column) =>
+        column === "created_by" || column === "last_modified_by"
+          ? tag[column]?.name
+          : tag[column],
+    });
 
   return (
     <>
@@ -70,16 +56,15 @@ export const TagTable = ({ tags, limit, onClick }: Props) => {
             className="w-full"
             type="search"
             value={criteria}
-            onChange={(e) => setCriteria(e.target.value)}
+            onChange={(e) => {
+              setCriteria(e.target.value);
+              toFirstPage();
+            }}
             placeholder="検索"
           />
         </div>
         <div className="grow"></div>
-        <Pagination
-          total={totalPages}
-          current={current}
-          onChange={setCurrent}
-        />
+        <Pagination total={totalPages} current={page} onChange={setPage} />
       </div>
       <TextSub>紐づく記事が無いタグは数日後に自動的に削除されます。</TextSub>
       <div className="v2-table-wrapper">
@@ -88,7 +73,7 @@ export const TagTable = ({ tags, limit, onClick }: Props) => {
           data={sorted}
           sort={sort}
           limit={limit}
-          current={current}
+          current={page}
           onSort={onSort}
           renderRow={(tag) => (
             <tr

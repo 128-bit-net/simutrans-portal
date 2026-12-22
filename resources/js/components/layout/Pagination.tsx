@@ -65,12 +65,12 @@ export const Pagination = ({ total, current, onChange }: PaginationProps) => {
           <button
             className={twMerge(
               "v2-pagination-item v2-pagination-item-end",
-              current === total
+              current >= total
                 ? "v2-pagination-item-disabled"
                 : "v2-pagination-item-hover"
             )}
             onClick={() => onChange(Math.min(total, current + 1))}
-            disabled={current === total}
+            disabled={current >= total}
           >
             次
           </button>

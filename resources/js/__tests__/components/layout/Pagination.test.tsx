@@ -82,4 +82,11 @@ describe("Pagination コンポーネント", () => {
     const ellipsis = screen.getAllByText("...");
     expect(ellipsis.length).toBeGreaterThan(0);
   });
+
+  it("0件のときは前にも次にも進めない", () => {
+    render(<Pagination total={0} current={1} onChange={() => {}} />);
+
+    expect(screen.getByRole("button", { name: "前" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "次" })).toBeDisabled();
+  });
 });

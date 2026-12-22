@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Pagination } from "@/components/layout/Pagination";
 import { twMerge } from "tailwind-merge";
 import { DataTable, DataTableHeader } from "@/components/layout/DataTable";
-import { compareArticleValues } from "../articles/utils/articleUtil";
 import { useAnalyticsStore } from "@/hooks/useAnalyticsStore";
+import { useSortedPage } from "@/hooks/useSortedPage";
 import { analyticsFilter } from "./analyticsUtil";
 import { format } from "date-fns";
 import { FormCaption } from "@/components/ui/FormCaption";
@@ -13,11 +13,6 @@ import Button from "@/components/ui/Button";
 type Props = {
   articles: Analytics.Article[];
   limit: number;
-};
-
-type Sort = {
-  column: keyof Analytics.Article;
-  order: "asc" | "desc";
 };
 
 const headers: DataTableHeader<keyof Analytics.Article>[] = [
@@ -42,30 +37,19 @@ export const AnalyticsTable = ({ articles, limit }: Props) => {
   const { selected, set } = useAnalyticsStore();
 
   const [criteria, setCriteria] = useState("");
-  const [sort, setSort] = useState<Sort>({
-    column: "modified_at",
-    order: "desc",
-  });
-  const [current, setCurrent] = useState(1);
 
   const filtered = analyticsFilter(articles, criteria, selected);
 
-  const totalPages = Math.ceil(filtered.length / limit);
-  const activePage = Math.min(current, Math.max(1, totalPages));
-
-  const sorted = [...filtered].sort((a, b) => {
-    const result = compareArticleValues(a[sort.column], b[sort.column]);
-    return sort.order === "asc" ? result : -result;
-  });
-
-  const onSort = (column: keyof Analytics.Article) => {
-    setCurrent(1);
-    setSort((prev) =>
-      prev.column === column
-        ? { column, order: prev.order === "asc" ? "desc" : "asc" }
-        : { column, order: "asc" }
-    );
-  };
+  const { sorted, sort, onSort, page, totalPages, setPage, toFirstPage } =
+    useSortedPage(filtered, {
+      limit,
+      initialSort: { column: "modified_at", order: "desc" },
+      // 集計の無い記事は 0 件と表示するので、並べ替えでも 0 とみなす
+      getValue: (article, column) =>
+        column === "total_view_count" || column === "total_conversion_count"
+          ? (article[column]?.count ?? 0)
+          : article[column],
+    });
 
   const onClick = (articleId: number) => {
     const idx = selected.indexOf(articleId);
@@ -103,17 +87,13 @@ export const AnalyticsTable = ({ articles, limit }: Props) => {
             value={criteria}
             onChange={(e) => {
               setCriteria(e.target.value);
-              setCurrent(1);
+              toFirstPage();
             }}
             placeholder="検索"
           />
         </div>
         <div className="grow"></div>
-        <Pagination
-          total={totalPages}
-          current={activePage}
-          onChange={setCurrent}
-        />
+        <Pagination total={totalPages} current={page} onChange={setPage} />
       </div>
       <div className="v2-table-wrapper">
         <DataTable
@@ -121,7 +101,7 @@ export const AnalyticsTable = ({ articles, limit }: Props) => {
           data={sorted}
           sort={sort}
           limit={limit}
-          current={activePage}
+          current={page}
           onSort={onSort}
           renderRow={(article) => (
             <tr

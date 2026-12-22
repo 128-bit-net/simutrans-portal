@@ -94,4 +94,34 @@ describe("ArticleTable コンポーネント", () => {
       expect(screen.getByText("テスト記事1")).toBeInTheDocument();
     }
   });
+
+  it("2ページ目で絞り込むと、結果を1ページ目から出す", async () => {
+    const user = userEvent.setup();
+    const articles = Array.from({ length: 15 }, (_, i) => ({
+      ...mockArticles[i % 2],
+      id: i + 1,
+      title: `記事${i + 1}`,
+    }));
+    render(<ArticleTable articles={articles} limit={10} />);
+
+    await user.click(screen.getByRole("button", { name: "2" }));
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "ステータスで絞り込む" }),
+      "publish"
+    );
+
+    expect(screen.getByText("記事1")).toBeInTheDocument();
+  });
+
+  it("公開日時の無い記事は、昇順でも降順でも末尾に出す", async () => {
+    const user = userEvent.setup();
+    render(<ArticleTable articles={mockArticles} limit={10} />);
+    const lastTitle = () => screen.getAllByRole("row").at(-1)?.textContent;
+
+    const header = screen.getByRole("button", { name: "公開日時" });
+    await user.click(header);
+    expect(lastTitle()).toContain("テスト記事2");
+    await user.click(header);
+    expect(lastTitle()).toContain("テスト記事2");
+  });
 });

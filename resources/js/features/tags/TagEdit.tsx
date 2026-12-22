@@ -26,12 +26,14 @@ export const TagEdit = ({ tags, onChangeTags }: Props) => {
   return (
     <>
       <TagTable tags={tags} limit={15} onClick={(tag) => setSelected(tag)} />
-      <TagModal
-        key={selected?.id ?? "new"}
-        tag={selected}
-        onClose={() => setSelected(null)}
-        onSave={updateTag}
-      />
+      {/* 閉じたら作り直す。前の入力を残さず、検索語を新しいタグ名の初期値にするため */}
+      {selected && (
+        <TagModal
+          tag={selected}
+          onClose={() => setSelected(null)}
+          onSave={updateTag}
+        />
+      )}
     </>
   );
 };
