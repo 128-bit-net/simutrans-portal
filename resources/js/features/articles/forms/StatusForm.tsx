@@ -18,6 +18,7 @@ export const StatusForm = () => {
         <FormCaption>ステータス</FormCaption>
         <TextError>{getError("article.status")}</TextError>
         <Select
+          aria-label="ステータス"
           className="w-full"
           options={StatusText}
           value={article.status}
@@ -31,6 +32,7 @@ export const StatusForm = () => {
           <FormCaption>予約日時</FormCaption>
           <TextError>{getError("article.published_at")}</TextError>
           <Input
+            aria-label="予約日時"
             className="w-full"
             type="datetime-local"
             value={article.published_at ?? ""}

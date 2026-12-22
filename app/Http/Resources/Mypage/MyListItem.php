@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Resources\Mypage;
 
 use App\Constants\DefaultThumbnail;
-use App\Enums\ArticlePostType;
 use App\Enums\ArticleStatus;
+use App\Http\Resources\Frontend\ArticleCard;
 use App\Models\Article;
 use App\Models\MyListItem as ModelsMyListItem;
 use Illuminate\Http\Request;
@@ -48,8 +48,7 @@ class MyListItem extends JsonResource
             'id' => $article->id,
             'title' => $article->title,
             'url' => $article->showUrl(),
-            'download_url' => $this->when($article->post_type === ArticlePostType::AddonPost, route('articles.download', ['article' => $article->id])),
-            'addon_page_url' => $this->when($article->post_type === ArticlePostType::AddonIntroduction, route('articles.conversion', ['article' => $article->id])),
+            ...ArticleCard::acquisitionUrls($article->id, $article->post_type, $article->has_source),
             'thumbnail' => $article->thumbnail_url ?? Storage::url(DefaultThumbnail::NO_THUMBNAIL),
             'user' => [
                 'name' => $article->user->name,

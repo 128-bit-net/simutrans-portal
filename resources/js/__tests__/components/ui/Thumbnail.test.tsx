@@ -15,13 +15,13 @@ describe("Thumbnail コンポーネント", () => {
 
   it("サムネイルが表示される", () => {
     render(<Thumbnail attachmentId={1} attachments={mockAttachments} />);
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveAttribute("src", "/storage/thumbnails/image1.jpg");
   });
 
   it("Thumbnail 用のクラス名が適用される", () => {
     render(<Thumbnail attachmentId={1} attachments={mockAttachments} />);
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveClass("rounded-lg");
   });
 
@@ -39,7 +39,7 @@ describe("Thumbnail コンポーネント", () => {
 
   it("デフォルト画像が表示される", () => {
     render(<Thumbnail attachmentId={null} attachments={mockAttachments} />);
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveAttribute("src", "/storage/default/image.png");
   });
 });

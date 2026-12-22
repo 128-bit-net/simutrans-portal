@@ -159,4 +159,14 @@ describe("新着カード", () => {
     expect(within(card).getByText("公開 2026/05/03")).toBeInTheDocument();
     expect(within(card).queryByText(/・/)).not.toBeInTheDocument();
   });
+
+  it("スマホ幅では mobileLimit 件までにし、PC 幅では全部出す", () => {
+    render(
+      <LatestArticleCardList articles={[updated, created]} mobileLimit={1} />
+    );
+
+    const [first, second] = screen.getAllByRole("article");
+    expect(first).not.toHaveClass("hidden");
+    expect(second).toHaveClass("hidden", "sm:flex");
+  });
 });

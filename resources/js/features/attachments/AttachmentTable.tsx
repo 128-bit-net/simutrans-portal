@@ -129,6 +129,7 @@ export const AttachmentTable = ({
           <Input
             className="w-full"
             type="search"
+            aria-label="ファイルを検索"
             value={criteria}
             onChange={(e) => onChangeCriteria(e.target.value)}
             placeholder="検索"

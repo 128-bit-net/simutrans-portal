@@ -7,6 +7,8 @@ namespace Tests\Feature\Controllers\Pages;
 use App\Enums\CategoryType;
 use App\Models\Article;
 use App\Models\Category;
+use App\Models\Contents\AddonIntroductionContent;
+use App\Models\Contents\AddonPostContent;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\File;
@@ -122,6 +124,24 @@ class TopControllerTest extends TestCase
         $this->assertSame(route('articles.conversion', ['article' => $intro->id]), $top[$intro->id]['addon_page_url']);
         $this->assertArrayNotHasKey('download_url', $top[$intro->id]);
         $this->assertSame(route('users.show', ['userIdOrNickname' => $nickless->user_id]), $top[$nickless->id]['user']['url']);
+    }
+
+    public function test_入手先が無い記事では一覧にも新着にも入手の操作を出さない(): void
+    {
+        $post = $this->attachCategories($this->createAddonPost(), ['64'], []);
+        $post->update(['contents' => new AddonPostContent(['file' => null])]);
+        $introduction = $this->attachCategories($this->createAddonIntroduction(), ['64'], []);
+        $introduction->update(['contents' => new AddonIntroductionContent(['link' => ''])]);
+        $this->artisan('article:refresh-public-snapshot')->assertSuccessful();
+
+        $latest = $this->embeddedLatestCards((string) $this->get(route('index'))->getContent(), 'top');
+        foreach ([$latest, $this->listCardsOf($this->get(route('pak.64')))] as $cards) {
+            $this->assertCount(2, $cards);
+            foreach ($cards as $card) {
+                $this->assertArrayNotHasKey('download_url', $card);
+                $this->assertArrayNotHasKey('addon_page_url', $card);
+            }
+        }
     }
 
     /**

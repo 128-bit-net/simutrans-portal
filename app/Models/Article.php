@@ -12,6 +12,7 @@ use App\Enums\CategoryType;
 use App\Models\Article\ArticleSearchIndex;
 use App\Models\Article\ConversionCount;
 use App\Models\Article\ViewCount;
+use App\Models\Contents\AddonIntroductionContent;
 use App\Models\Contents\AddonPostContent;
 use App\Models\Contents\Content;
 use App\Traits\Slugable;
@@ -67,6 +68,7 @@ use Spatie\Feed\FeedItem;
  * @property-read int|null $conversion_counts_count
  * @property-read mixed $file
  * @property-read bool $has_file
+ * @property-read bool $has_source
  * @property-read bool $has_file_info
  * @property-read bool $has_thumbnail
  * @property-read bool $is_addon_post
@@ -517,6 +519,17 @@ class Article extends Model implements Feedable
         return Attribute::make(get: fn (): bool => $this->is_addon_post
             && $this->contents instanceof AddonPostContent
             && ! is_null($this->contents->file) && $this->file);
+    }
+
+    /**
+     * 入手先（アドオン投稿のファイル・アドオン紹介のリンク）が設定されているか
+     *
+     * @return Attribute<bool, never>
+     */
+    protected function hasSource(): Attribute
+    {
+        return Attribute::make(get: fn (): bool => $this->has_file
+            || ($this->contents instanceof AddonIntroductionContent && ! in_array($this->contents->link, [null, ''], true)));
     }
 
     /**

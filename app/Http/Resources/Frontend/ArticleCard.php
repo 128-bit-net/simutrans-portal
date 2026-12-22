@@ -33,7 +33,7 @@ class ArticleCard extends JsonResource
             'title' => $this->resource->title,
             'url' => $this->resource->showUrl(),
             'post_type' => $this->resource->post_type,
-            ...self::acquisitionUrls($this->resource->id, $this->resource->post_type),
+            ...self::acquisitionUrls($this->resource->id, $this->resource->post_type, $this->resource->has_source),
             'thumbnail' => $this->resource->thumbnail_url,
             'categories' => $this->resource->categories->map(fn (Category $category): array => [
                 'id' => $category->id,
@@ -51,12 +51,17 @@ class ArticleCard extends JsonResource
     }
 
     /**
-     * 入手の操作の URL（CV 経路）。新着カード（LatestArticleCards）と共通にして、一覧と同じ経路を使う
+     * 入手の操作の URL（CV 経路）。新着カード（LatestArticleCards）と共通にして、一覧と同じ経路を使う。
+     * 入手先（ファイル・リンク）が設定されていない記事では、押しても入手できないので返さない
      *
      * @return array{download_url?: string, addon_page_url?: string}
      */
-    public static function acquisitionUrls(int $articleId, ?ArticlePostType $postType): array
+    public static function acquisitionUrls(int $articleId, ?ArticlePostType $postType, bool $hasSource = true): array
     {
+        if (! $hasSource) {
+            return [];
+        }
+
         return match ($postType) {
             ArticlePostType::AddonPost => ['download_url' => route('articles.download', ['article' => $articleId])],
             ArticlePostType::AddonIntroduction => ['addon_page_url' => route('articles.conversion', ['article' => $articleId])],

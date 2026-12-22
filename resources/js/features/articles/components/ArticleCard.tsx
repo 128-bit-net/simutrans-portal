@@ -24,6 +24,8 @@ type Props = {
    * スマホでも見せたい要素はここに渡さない
    */
   actions?: ReactNode;
+  /** 画面の幅による出し分けなど */
+  className?: string;
 };
 
 /**
@@ -91,12 +93,15 @@ export const ArticleCard = ({
   isAuthenticated = false,
   heading,
   actions,
+  className = "flex",
 }: Props) => {
   const paks = article.categories.filter((c) => c.type === "pak");
   const addons = article.categories.filter((c) => c.type === "addon");
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-lg border border-c-border bg-white">
+    <article
+      className={`${className} flex-col overflow-hidden rounded-lg border border-c-border bg-white`}
+    >
       {/* overflow-hidden がないと、16:9 より縦長のサムネイルが読み込まれたときに枠ごと伸び、カードの高さがそろわない */}
       <a
         href={article.url}

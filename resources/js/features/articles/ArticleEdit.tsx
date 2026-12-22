@@ -50,12 +50,15 @@ const savedMessage = () => {
 const NO_PAK_MESSAGE =
   "Pakが選ばれていません。\nこのまま公開すると、トップの新着やPak別の一覧に載らず、見つけてもらいにくくなります（「その他のpak」と検索には載ります）。\nこのまま進めますか？";
 
+const isAddon = (article: Article.MypageEdit): boolean =>
+  article.post_type === "addon-post" ||
+  article.post_type === "addon-introduction";
+
 const isMissingPak = (
   article: Article.MypageEdit,
   categories: Category.Grouping
 ): boolean =>
-  (article.post_type === "addon-post" ||
-    article.post_type === "addon-introduction") &&
+  isAddon(article) &&
   !categories.pak.some((pak) => article.categories.includes(pak.id));
 
 /** ログインが切れている（401）か、切れて CSRF トークンが合わない（419） */
@@ -92,7 +95,14 @@ export const ArticleEdit = () => {
   const [savingStatus, setSavingStatus] = useState<ArticleStatus | null>(null);
   const saving = savingStatus !== null;
   const [error, setError] = useState<ReactNode>();
+  const user = useArticleEditor((s) => s.user);
   const [success, setSuccess] = useState(savedMessage);
+  // 公開した記事への案内。編集中の値ではなく、保存済みの値で作る
+  const savedArticle = useArticleEditor((s) => s.initialArticle);
+  const publishedUrl =
+    savedArticle?.status === "publish" && savedArticle.id && user
+      ? `/users/${user.nickname ?? user.id}/${savedArticle.slug}`
+      : null;
 
   const { setValidationErrorFrom, clearError } = useAxiosError();
   const operation = operationOf(
@@ -204,6 +214,26 @@ export const ArticleEdit = () => {
       {success && (
         <p role="status" className="my-3 text-c-primary">
           {success}
+          {publishedUrl && (
+            <>
+              {" "}
+              <a
+                href={publishedUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="v2-link"
+              >
+                公開ページを見る
+              </a>
+              {success === actions.publish.result &&
+                isAddon(savedArticle) &&
+                !isMissingPak(savedArticle, categories) && (
+                  <span className="block text-sm text-c-sub">
+                    トップなどの新着に載るまで、10分ほどかかることがあります。
+                  </span>
+                )}
+            </>
+          )}
         </p>
       )}
       <label className="mb-3 inline-flex items-center gap-3 rounded-lg border border-c-sub/20 px-3 py-2 lg:hidden">

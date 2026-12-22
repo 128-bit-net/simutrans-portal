@@ -15,17 +15,26 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class DownloadController extends Controller
 {
     public function download(Request $request, Article $article, DownloadAction $downloadAction): StreamedResponse
     {
         if (Gate::denies('download', $article)) {
+            if ($article->is_publish && $article->is_addon_post) {
+                $this->abortSourceMissing($article);
+            }
+
             abort(404);
         }
 
         // GET ルートは HEAD にも応答する。本文を返さない HEAD では CV を数えない
-        return $downloadAction($article, Auth::user(), ! $request->isMethod('HEAD'));
+        try {
+            return $downloadAction($article, Auth::user(), ! $request->isMethod('HEAD'));
+        } catch (NotFoundHttpException) {
+            $this->abortSourceMissing($article);
+        }
     }
 
     public function conversion(Article $article, ConversionAction $conversionAction): RedirectResponse
@@ -40,6 +49,14 @@ class DownloadController extends Controller
             return redirect($article->contents->link, Response::HTTP_FOUND);
         }
 
-        abort(404);
+        $this->abortSourceMissing($article);
+    }
+
+    /**
+     * 公開中の記事なのにファイルや入手先が無いとき。元の記事に戻れる 404 を返す
+     */
+    private function abortSourceMissing(Article $article): never
+    {
+        abort(response()->view('errors.source-missing', ['article' => $article], 404));
     }
 }

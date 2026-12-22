@@ -17,6 +17,8 @@ type Props<T extends ArticleCardData> = {
    * カードごとに操作欄へ足す要素（まとめてダウンロードの「選ぶ」など）
    */
   renderActions?: (article: T) => ReactNode;
+  /** スマホ幅（1 列）で出す件数。省くと全部出す */
+  mobileLimit?: number;
 };
 
 /**
@@ -29,6 +31,7 @@ export const ArticleCardList = <T extends ArticleCardData>({
   isAuthenticated = false,
   renderHeading,
   renderActions,
+  mobileLimit,
 }: Props<T>) => {
   if (articles.length === 0) {
     return (
@@ -38,9 +41,14 @@ export const ArticleCardList = <T extends ArticleCardData>({
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] 2xl:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]">
-      {articles.map((article) => (
+      {articles.map((article, index) => (
         <ArticleCard
           key={article.id}
+          className={
+            mobileLimit !== undefined && index >= mobileLimit
+              ? "hidden sm:flex"
+              : undefined
+          }
           article={article}
           sort={sort}
           isAuthenticated={isAuthenticated}

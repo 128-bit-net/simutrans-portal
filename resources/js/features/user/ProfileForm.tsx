@@ -79,6 +79,7 @@ export const ProfileForm = ({
         </FormCaption>
         <TextError>{getError("user.name")}</TextError>
         <Input
+          aria-label="表示名"
           className="w-full"
           value={user.name}
           onChange={(e) => onChangeUser({ ...user, name: e.target.value })}
@@ -94,6 +95,7 @@ export const ProfileForm = ({
         </FormCaption>
         <TextError>{getError("user.email")}</TextError>
         <Input
+          aria-label="メールアドレス"
           type="email"
           className="w-full"
           value={user.email}
@@ -107,6 +109,7 @@ export const ProfileForm = ({
         <FormCaption>ニックネーム</FormCaption>
         <TextError>{getError("user.nickname")}</TextError>
         <Input
+          aria-label="ニックネーム"
           className="w-full"
           value={user.nickname || ""}
           onChange={(e) => onChangeUser({ ...user, nickname: e.target.value })}
@@ -142,6 +145,7 @@ export const ProfileForm = ({
         <FormCaption>説明</FormCaption>
         <TextError>{getError("user.profile.data.description")}</TextError>
         <Textarea
+          aria-label="説明"
           className="w-full"
           value={user.profile.data.description || ""}
           rows={4}
@@ -184,6 +188,7 @@ export const ProfileForm = ({
                     </TextError>
                     <Input
                       type="url"
+                      aria-label="WebサイトのURL"
                       className="w-full"
                       maxLength={255}
                       value={website}

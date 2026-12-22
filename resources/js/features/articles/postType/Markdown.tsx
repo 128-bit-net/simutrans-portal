@@ -30,6 +30,7 @@ export const Markdown = () => {
         <TextError>{getError("article.contents.markdown")}</TextError>
 
         <Textarea
+          aria-label="本文"
           className="w-full"
           required
           maxLength={65535}

@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, expect, it, beforeEach, vi } from "vitest";
-import { act, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 
 let rendered: Array<{ titles: string[]; isAuthenticated?: boolean }> = [];
 
@@ -8,15 +8,20 @@ vi.mock("../../../features/articles/components/LatestArticleCardList", () => ({
   LatestArticleCardList: ({
     articles,
     isAuthenticated,
+    renderActions,
   }: {
     articles: Array<{ title: string }>;
     isAuthenticated: boolean;
+    renderActions: (article: { title: string }) => React.ReactNode;
   }) => {
     rendered.push({ titles: articles.map((a) => a.title), isAuthenticated });
     return (
       <ul data-testid="cards">
         {articles.map((a) => (
-          <li key={a.title}>{a.title}</li>
+          <li key={a.title}>
+            {a.title}
+            {renderActions(a)}
+          </li>
         ))}
       </ul>
     );
@@ -51,6 +56,7 @@ describe("LatestCardsPage", () => {
       <div id="first" data-latest-cards="data-latest-cards-pak128">読み込み中...</div>
       <script id="data-latest-cards-pak64" type="application/json">[{"title":"b1"}]</script>
       <div id="second" data-latest-cards="data-latest-cards-pak64">読み込み中...</div>
+      <div id="app-latest-cards"></div>
       <script id="data-is-authenticated" type="application/json"> true </script>
     `;
 
@@ -75,6 +81,7 @@ describe("LatestCardsPage", () => {
       <div id="first" data-latest-cards="data-latest-cards-pak128">読み込み中...</div>
       <script id="data-latest-cards-pak64" type="application/json">[{"title":"b1"}]</script>
       <div id="second" data-latest-cards="data-latest-cards-pak64">読み込み中...</div>
+      <div id="app-latest-cards"></div>
     `;
 
     await act(async () => {
@@ -87,13 +94,15 @@ describe("LatestCardsPage", () => {
     expect(document.getElementById("first")?.textContent).toBe(
       "表示できませんでした"
     );
-    expect(rendered).toEqual([{ titles: ["b1"], isAuthenticated: false }]);
+    // エラーが起きると React が全体を描き直すことがあるので、回数は問わない
+    expect(rendered).toContainEqual({ titles: ["b1"], isAuthenticated: false });
   });
 
   it("ログイン状態が無ければ未ログインとして扱う", async () => {
     document.body.innerHTML = `
       <script id="data-latest-cards-top" type="application/json">[{"title":"c1"}]</script>
       <div data-latest-cards="data-latest-cards-top"></div>
+      <div id="app-latest-cards"></div>
     `;
 
     await act(async () => {
@@ -103,5 +112,35 @@ describe("LatestCardsPage", () => {
     await waitFor(() => {
       expect(rendered).toEqual([{ titles: ["c1"], isAuthenticated: false }]);
     });
+  });
+
+  it("どの区画で選んでも、ページに 1 つの選択の帯にまとまる", async () => {
+    window.sessionStorage.clear();
+    const card = (id: number) =>
+      JSON.stringify([
+        {
+          id,
+          title: `記事${id}`,
+          url: "/a",
+          download_url: `/articles/${id}/download`,
+        },
+      ]);
+    document.body.innerHTML = `
+      <script id="data-latest-cards-pak128" type="application/json">${card(1)}</script>
+      <div id="first" data-latest-cards="data-latest-cards-pak128"></div>
+      <script id="data-latest-cards-pak64" type="application/json">${card(2)}</script>
+      <div id="second" data-latest-cards="data-latest-cards-pak64"></div>
+      <div id="app-latest-cards"></div>
+    `;
+    await act(async () => {
+      await import("../../../front/pages/LatestCardsPage");
+    });
+
+    fireEvent.click(await screen.findByLabelText("記事1 を選ぶ"));
+    fireEvent.click(screen.getByLabelText("記事2 を選ぶ"));
+
+    const bands = screen.getAllByRole("region", { name: "選択中のアドオン" });
+    expect(bands).toHaveLength(1);
+    expect(bands[0]).toHaveTextContent("2 件を選択中");
   });
 });

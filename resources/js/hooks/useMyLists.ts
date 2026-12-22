@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
-import { extractErrorMessage } from "@/lib/errorHandler";
+import {
+  extractErrorMessage,
+  isEmailUnverifiedError,
+} from "@/lib/errorHandler";
 import { fetchAllPages } from "@/lib/fetchAllPages";
 import type { MyListShow } from "@/types/models";
 
@@ -11,6 +14,8 @@ export const useMyLists = () => {
   const [lists, setLists] = useState<MyListShow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [isEmailUnverified, setIsEmailUnverified] = useState(false);
 
   const fetchLists = useCallback(async () => {
     try {
@@ -24,6 +29,7 @@ export const useMyLists = () => {
       );
     } catch (err) {
       setError(extractErrorMessage(err));
+      setIsEmailUnverified(isEmailUnverifiedError(err));
     } finally {
       setIsLoading(false);
     }
@@ -33,5 +39,13 @@ export const useMyLists = () => {
     fetchLists();
   }, [fetchLists]);
 
-  return { lists, setLists, isLoading, error, setError, refetch: fetchLists };
+  return {
+    lists,
+    setLists,
+    isLoading,
+    error,
+    setError,
+    isEmailUnverified,
+    refetch: fetchLists,
+  };
 };

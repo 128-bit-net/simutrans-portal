@@ -22,7 +22,8 @@
       <div class="flex items-center gap-x-4 lg:flex-1 lg:justify-end">
         <div class="flex justify-end">
           @guest
-            <a href="{{ route('login') }}" class="v2-header-menu-item">
+            {{-- ログイン後に見ていたページへ戻す。ページごとに URL が変わるので、検索エンジンにはたどらせない --}}
+            <a href="{{ route('login', ['redirect' => request()->getRequestUri()]) }}" rel="nofollow" class="v2-header-menu-item">
               ログイン
             </a>
           @endguest

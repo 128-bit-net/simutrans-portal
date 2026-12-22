@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { ArticleTable } from "@/features/articles/ArticleTable";
 
@@ -49,6 +49,25 @@ describe("ArticleTable コンポーネント", () => {
     expect(screen.getByText("テスト記事1")).toBeInTheDocument();
     // フィルタリング後、2つ目の記事は表示されない想定
     expect(screen.queryByText("テスト記事2")).not.toBeInTheDocument();
+  });
+
+  it("キーボードでも記事を開き、見出しで並べ替えられる", async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <ArticleTable articles={mockArticles} limit={10} onClick={onClick} />
+    );
+
+    screen.getByRole("button", { name: "テスト記事1" }).focus();
+    await user.keyboard("{Enter}");
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledWith(mockArticles[0]);
+
+    screen.getByRole("button", { name: "タイトル" }).focus();
+    await user.keyboard("{Enter}");
+    expect(
+      screen.getByRole("columnheader", { name: "タイトル" })
+    ).toHaveAttribute("aria-sort", "ascending");
   });
 
   it("ページネーションが表示される", () => {

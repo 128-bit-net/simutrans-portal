@@ -36,4 +36,15 @@ class VerifyNoticeTest extends TestCase
         $testResponse->assertRedirect('/mypage/verify-email');
         $testResponse->assertSessionHas('error', 'この機能を使うにはメールアドレスの認証を完了させる必要があります。');
     }
+
+    public function test_未確認のときap_iは日本語の案内を返し画面は確認ページへ移る(): void
+    {
+        $this->actingAs(User::factory()->create(['email_verified_at' => null]));
+
+        $this->getJson('/api/v1/mylist')->assertForbidden()->assertExactJson([
+            'message' => 'メールアドレスの確認が済んでいないため、この操作はできません。',
+            'code' => 'email_unverified',
+        ]);
+        $this->get('/mypage/articles')->assertRedirect(route('verification.notice'));
+    }
 }

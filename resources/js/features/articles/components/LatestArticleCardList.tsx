@@ -1,9 +1,14 @@
+import type { ReactNode } from "react";
 import { ArticleCardList } from "./ArticleCardList";
 import { dateOnly } from "./ArticleCard";
 
 type Props = {
   articles: Article.LatestCard[];
   isAuthenticated?: boolean;
+  /** 操作欄に足す「選ぶ」 */
+  renderActions?: (article: Article.LatestCard) => ReactNode;
+  /** スマホ幅（1 列）で出す件数。省くと全部出す */
+  mobileLimit?: number;
 };
 
 /**
@@ -27,16 +32,20 @@ const LatestHeading = ({ article }: { article: Article.LatestCard }) => (
 
 /**
  * トップ・/latest の新着カード。一覧ページと同じカード・列数で、入手の操作も一覧と同じ（スマホ幅では出さない）。
- * まとめてダウンロード（選ぶ・選択の帯）は一覧ページの機能として、新着には出さない
+ * 「選ぶ」は渡されたときだけ出す（選択の帯はページに 1 つなので LatestCardsPage が持つ）
  */
 export const LatestArticleCardList = ({
   articles,
   isAuthenticated = false,
+  renderActions,
+  mobileLimit,
 }: Props) => (
   <ArticleCardList
     articles={articles}
     sort="published"
     isAuthenticated={isAuthenticated}
+    renderActions={renderActions}
+    mobileLimit={mobileLimit}
     renderHeading={(article) => <LatestHeading article={article} />}
   />
 );

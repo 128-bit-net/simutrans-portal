@@ -24,13 +24,13 @@ describe("Image コンポーネント", () => {
     const { rerender } = render(
       <Image attachmentId={2} attachments={mockAttachments} original />
     );
-    expect(screen.getByRole("img")).toHaveAttribute(
+    expect(screen.getByRole("presentation")).toHaveAttribute(
       "src",
       "/storage/images/image2.jpg"
     );
 
     rerender(<Image attachmentId={2} attachments={mockAttachments} />);
-    expect(screen.getByRole("img")).toHaveAttribute(
+    expect(screen.getByRole("presentation")).toHaveAttribute(
       "src",
       "/storage/thumbnails/image2.jpg"
     );
@@ -38,13 +38,13 @@ describe("Image コンポーネント", () => {
 
   it("添付ファイルの画像が表示される", () => {
     render(<Image attachmentId={1} attachments={mockAttachments} />);
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveAttribute("src", "/storage/thumbnails/image1.jpg");
   });
 
   it("デフォルト画像が表示される", () => {
     render(<Image attachmentId={null} attachments={mockAttachments} />);
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveAttribute("src", "/storage/default/image.png");
   });
 
@@ -56,13 +56,13 @@ describe("Image コンポーネント", () => {
         defaultUrl="/custom-default.jpg"
       />
     );
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveAttribute("src", "/custom-default.jpg");
   });
 
   it("存在しない添付ファイルIDの場合はデフォルト画像を表示", () => {
     render(<Image attachmentId={999} attachments={mockAttachments} />);
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveAttribute("src", "/storage/default/image.png");
   });
 
@@ -74,7 +74,7 @@ describe("Image コンポーネント", () => {
         openFullSize={true}
       />
     );
-    const link = screen.getByRole("link");
+    const link = screen.getByRole("link", { name: "元の画像を開く" });
     expect(link).toHaveAttribute("href", "/storage/images/image1.jpg");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
@@ -99,13 +99,13 @@ describe("Image コンポーネント", () => {
         className="custom-class"
       />
     );
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveClass("custom-class");
   });
 
   it("デフォルトのクラス名が適用される", () => {
     render(<Image attachmentId={1} attachments={mockAttachments} />);
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveClass("w-80");
     expect(img).toHaveClass("rounded-lg");
   });

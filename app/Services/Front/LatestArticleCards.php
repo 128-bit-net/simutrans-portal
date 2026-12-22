@@ -52,7 +52,7 @@ class LatestArticleCards
             'title' => $card['title'],
             'url' => $card['url'],
             'post_type' => $postType?->value,
-            ...ArticleCard::acquisitionUrls($id, $postType),
+            ...ArticleCard::acquisitionUrls($id, $postType, ($card['has_source'] ?? true) !== false),
             'thumbnail' => $card['thumbnail_url'],
             'categories' => $card['categories'] ?? [],
             'user' => $this->user($card),

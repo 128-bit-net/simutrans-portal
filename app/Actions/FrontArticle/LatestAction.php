@@ -32,10 +32,10 @@ class LatestAction
     }
 
     /**
-     * 新着カードの保存データ。post_type・categories・user は一覧のカード（ArticleCard）と同じ表示に使う。
+     * 新着カードの保存データ。post_type・has_source・categories・user は一覧のカード（ArticleCard）と同じ表示に使う。
      * paks は旧コードへ戻したときも pak のタグを出せるよう残す
      *
-     * @return list<array{id: int, user_id: int, title: string, url: string, thumbnail_url: string, published_at: ?string, modified_at: ?string, paks: list<string>, post_type: string, categories: list<array{id: int, type: string, slug: string}>, user: array{name: string, nickname: ?string}}>
+     * @return list<array{id: int, user_id: int, title: string, url: string, thumbnail_url: string, published_at: ?string, modified_at: ?string, paks: list<string>, post_type: string, has_source: bool, categories: list<array{id: int, type: string, slug: string}>, user: array{name: string, nickname: ?string}}>
      */
     public function cardsByPak(string $pak, int $limit = 12): array
     {
@@ -52,6 +52,7 @@ class LatestAction
                     ->filter(fn (Category $category): bool => $category->type === CategoryType::Pak)
                     ->pluck('slug')->all()),
                 'post_type' => $article->post_type->value,
+                'has_source' => $article->has_source,
                 'categories' => array_values($article->categories->map(fn (Category $category): array => [
                     'id' => $category->id,
                     'type' => $category->type->value,

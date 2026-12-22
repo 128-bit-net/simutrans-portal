@@ -145,6 +145,7 @@ export const AddonPost = () => {
         </FormCaption>
         <TextError>{getError("article.contents.description")}</TextError>
         <Textarea
+          aria-label="説明"
           className="w-full"
           value={contents.description || ""}
           required
@@ -189,6 +190,7 @@ export const AddonPost = () => {
             <FormCaption>作者</FormCaption>
             <TextError>{getError("article.contents.author")}</TextError>
             <Input
+              aria-label="作者"
               className="w-full"
               maxLength={255}
               value={contents.author || ""}
@@ -203,6 +205,7 @@ export const AddonPost = () => {
             <FormCaption>謝辞</FormCaption>
             <TextError>{getError("article.contents.thanks")}</TextError>
             <Textarea
+              aria-label="謝辞"
               className="w-full"
               maxLength={2048}
               value={contents.thanks || ""}
@@ -218,6 +221,7 @@ export const AddonPost = () => {
             <FormCaption>ライセンス</FormCaption>
             <TextError>{getError("article.contents.license")}</TextError>
             <Textarea
+              aria-label="ライセンス"
               className="w-full"
               maxLength={2048}
               value={contents.license || ""}

@@ -146,6 +146,15 @@ export const isAxiosError = (error: unknown): error is AxiosError => {
 };
 
 /**
+ * メールアドレスの確認が済んでいないための 403 か（EnsureEmailIsVerified が code を付ける）
+ */
+export const isEmailUnverifiedError = (error: unknown): boolean =>
+  isAxiosError(error) &&
+  error.response?.status === 403 &&
+  (error.response.data as { code?: string } | undefined)?.code ===
+    "email_unverified";
+
+/**
  * バリデーションエラー（422）かどうかを判定
  * response.dataの存在も保証する
  */

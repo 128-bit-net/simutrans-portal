@@ -14,6 +14,7 @@ export const SectionUrl = ({ section, idx, ...props }: Props) => {
     <>
       <TextError>{getError(`article.contents.sections.${idx}.url`)}</TextError>
       <Input
+        aria-label="URL"
         type="url"
         className="w-full"
         required

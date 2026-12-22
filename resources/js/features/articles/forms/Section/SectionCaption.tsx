@@ -15,6 +15,7 @@ export const SectionCaption = ({ section, idx, ...props }: Props) => {
         {getError(`article.contents.sections.${idx}.caption`)}
       </TextError>
       <Input
+        aria-label="見出し"
         className="w-full"
         required
         maxLength={255}
