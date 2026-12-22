@@ -131,6 +131,8 @@ create_env() {
   set_env DB_HOST 127.0.0.1
   set_env CACHE_DRIVER database
   set_env MAIL_MAILER log
+  # 画面下端の帯がアプリの表示に重なり、スクリーンショットと操作の邪魔になるため
+  set_env DEBUGBAR_ENABLED false
   # http で起動するため。既定の true だと curl などがログイン状態を保てない
   set_env SESSION_SECURE_COOKIE false
 }
