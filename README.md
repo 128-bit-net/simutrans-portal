@@ -34,7 +34,7 @@ bash scripts/setup-cloud.sh serve  # MySQL とアプリを起動する（http://
 
 - PHP:8.3~
 - mysql:5.7~
-- node:20~
+- node:24（CI と同じ。24.15 以上）
   アセットコンパイルを行う場合に必要
 
 ### Backend
@@ -44,9 +44,11 @@ git clone https://github.com/128-bit-net/simutrans-portal.git
 
 cd simutrans-portal
 cp .env.example .env
+# PHP 8.6 では --ignore-platform-req=ext-zip を付ける
 composer install
 php artisan key:generate
 # .envにDB接続情報など必要項目を設定
+# Redis を使わない場合は CACHE_DRIVER=file にする
 php artisan migrate --seed
 # 管理者作成
 php artisan tinker
@@ -70,7 +72,7 @@ npm run dev
 npm run build
 
 # TypeScript型チェック
-npm run type
+npm run types
 
 # Lint（自動修正）
 npm run lint
@@ -174,13 +176,17 @@ const [user, setUser] = useState<User.Show>();
 php artisan test --testsuite=Unit
 php artisan test --testsuite=Feature
 
-composer run all
+# フロントエンドも含む一式（整形・lint はファイルを自動修正する）
+npm run all
 ```
 
 ## API
 
-画面用の内部APIはセッション認証を使用します。公開マイリストの閲覧APIは認証不要です。
-ルート定義は [routes/internal_api.php](routes/internal_api.php)、[routes/api.php](routes/api.php)、[routes/web.php](routes/web.php) を参照してください。
+- [routes/web.php](routes/web.php): 画面
+- [routes/internal_api.php](routes/internal_api.php): 画面用の内部API。すべて `auth:web`（セッション認証）と `verified` の中に置く（URL は `/api/v1`・`/api/v2`）
+- [routes/api.php](routes/api.php): 認証不要の公開API（公開マイリストの閲覧）だけを置く
+
+一覧は `php artisan route:list` で確認してください。
 
 ## Directory Structure
 
@@ -238,8 +244,6 @@ app/Http/Controllers/
 `Services/` と `Actions/` の責務分離については、以下のドキュメントを参照してください：
 
 - **[Services と Actions の責務分離](docs/adr/0001-services-actions-separation.md)** - 配置判断基準・命名規則
-- **[Actions README](app/Actions/README.md)** - Actionsの実装パターン
-
 **要約:**
 
 - **Services** - 外部API連携、インフラ層、汎用ユーティリティ（技術的な関心事）
@@ -248,12 +252,7 @@ app/Http/Controllers/
 #### その他の主要コンポーネント
 
 - **[Repositories](app/Repositories/README.md)** - データアクセス層（継承なし設計）
-- **[Models](app/Models/README.md)** - Eloquent Model（リレーション、Casts、Scopes）
-- **[Enums](app/Enums/README.md)** - 型安全な列挙型（7種類）
 - **[Console Commands](app/Console/README.md)** - Artisanコマンド
-- **[Jobs](app/Jobs/README.md)** - キュージョブ（非同期処理）
-- **[Events & Listeners](app/Events/README.md)** - イベント駆動アーキテクチャ
-- **[Routes](routes/README.md)** - ルーティング定義（web, api, internal_api）
 - **[Database](database/README.md)** - マイグレーション、Seeder、Factory
 
 ### Views (Blade Templates)

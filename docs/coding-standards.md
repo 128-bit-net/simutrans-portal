@@ -2,7 +2,7 @@
 
 ## 概要
 
-バックエンド (Laravel/PHP) とフロントエンド (TypeScript/React) のコーディング規約、DB/API設計方針、テスト・セキュリティ・デプロイ・Git運用・ドキュメント管理のルールをまとめた。日常の開発判断で迷ったときの参照用。なお、作業フローの指示は `.github/copilot-instructions.md` を参照。
+バックエンド (Laravel/PHP) とフロントエンド (TypeScript/React) のコーディング規約、DB/API設計方針、テスト・セキュリティ・ドキュメント管理のルールをまとめた。日常の開発判断で迷ったときの参照用。作業フローの指示は [AGENTS.md](../AGENTS.md)、デプロイと Git 運用の決まりは同じファイルの「本番と git」を参照。
 
 ## 1. コーディング規約 (PHP / Laravel)
 
@@ -13,6 +13,7 @@
 - 命名: クラス PascalCase / メソッド camelCase / 変数 camelCase / 定数 UPPER_SNAKE_CASE。
 - コードスタイル: Laravel Pint 準拠。コメントは PHPDoc。
 - good/bad 例: バリデーション・ビジネスロジック・レスポンスは分離する。
+- イベントのリスナーは `app/Listeners/` に置けば自動で登録される。`EventServiceProvider` の `$listen` にも書くと二重に実行される。
 
 ## 2. コーディング規約 (TypeScript / React)
 
@@ -41,6 +42,7 @@
 ## 5. API設計
 
 - REST 原則: `/api/v{version}/{resource}`、GET/POST/PUT|PATCH/DELETE。
+- `RespondsWithJson` で URL の `.json` を受けるルートは、対象のパラメータをパスの末尾に置き、`->where('<名前>', '.*')` を付ける（例: `articles.show`）。
 
 ## 6. テスト戦略
 
@@ -48,39 +50,24 @@
 - フロントエンド: `npm run test`（Vitest）。
 - E2E: `npm run test:e2e`（必要時）。
 - 方針: 単体=主要ロジック、統合=API、E2E=重要フロー。
-- 厳守事項: `phpunit.xml` の DB 設定 (`DB_CONNECTION=mysql_test`) は変更禁止。SQLite への切替禁止。変更が必要ならチーム相談。
+- 厳守事項: `phpunit.xml` の DB 設定（`DB_CONNECTION=testing`。MySQL で、DB 名は `TEST_DB_DATABASE`）は変更禁止。SQLite への切替禁止。変更が必要ならチーム相談。
 
 ## 7. セキュリティ
 
 - CSRF 保護（Laravel標準）、XSS 対策（入力エスケープ）、SQL インジェクション対策（Eloquent）、機密情報は環境変数で管理。
 
-## 8. デプロイメント
-
-- 本番チェック: `.env` 確認、`APP_DEBUG=false`、`php artisan config:cache route:cache view:cache`、`npm run build`、DB マイグレーション、ログ監視設定。
-
-## 9. Git運用ルール
-
-- ブランチ: main（本番）、feature/_、bugfix/_、hotfix/\*。
-- コミットメッセージ: `<type>: <subject>`（types: feat/fix/docs/style/refactor/test/chore）。
-
-## 10. パフォーマンス最適化
+## 8. パフォーマンス最適化
 
 - バックエンド: N+1 回避、キャッシュ活用、適切なインデックス、ページネーション。
 - フロントエンド: コード分割、画像最適化、不要再レンダ防止、バンドルサイズ監視。
 
-## 11. ドキュメント管理
+## 9. ドキュメント管理
 
-- 運用: [docs/README.md](../README.md) に従う。ドキュメントは「意思決定の理由」（`docs/adr/`）と
+- 運用: [docs/README.md](README.md) に従う。ドキュメントは「意思決定の理由」（`docs/adr/`）と
   「過去時点の記録」（`docs/records/`、不変）に限定し、現在形の md は allowlist 制。
   変化する事実は `docs/dependency-debt.md` 等の台帳に集約する。
 
-## 12. 開発時の注意事項
+## 10. 開発時の注意事項
 
 - やる: コミット前テスト、コードレビュー、依存更新、適切なログ出力。
 - やらない: 機密情報のハードコード、未テストコードのマージ、大規模変更の一括 PR。
-
-## 13. よくある問題と解決策
-
-- マイグレーションエラー: `php artisan migrate:fresh --seed`
-- キャッシュ不整合: `php artisan cache:clear config:clear view:clear`
-- Node modules 問題: `rm -rf node_modules && npm install`

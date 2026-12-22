@@ -536,6 +536,5 @@ php artisan queue:work --queue=high,default
 
 ## 関連ドキュメント
 
-- **[Jobs](../Jobs/README.md)** - キュージョブ
-- **[Actions](../Actions/README.md)** - ビジネスロジック
+- **[Services と Actions の責務分離](../../docs/adr/0001-services-actions-separation.md)** - ビジネスロジックの置き場所
 - **[README.md](../../README.md)** - プロジェクト概要
