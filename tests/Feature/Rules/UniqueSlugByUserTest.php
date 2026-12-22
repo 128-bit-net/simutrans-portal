@@ -40,8 +40,7 @@ class UniqueSlugByUserTest extends TestCase
     {
         $article = Article::factory()->create(['user_id' => $this->user->id]);
         $this->actingAs($this->user);
-        $this->getSUT()
-            ->setData(['article' => ['id' => $article->id]])
+        $this->getSUT($article)
             ->validate('dummy', $article->slug, $this->failClosure);
         $this->assertFalse($this->failCalled);
     }
@@ -78,8 +77,7 @@ class UniqueSlugByUserTest extends TestCase
         $this->user->update(['role' => UserRole::Admin]);
         $article = Article::factory()->create(['user_id' => $this->user->id]);
         $this->actingAs($this->user);
-        $this->getSUT()
-            ->setData(['article' => ['id' => $article->id]])
+        $this->getSUT($article)
             ->validate('dummy', $article->slug, $this->failClosure);
         $this->assertFalse($this->failCalled);
     }
@@ -146,8 +144,8 @@ class UniqueSlugByUserTest extends TestCase
         $this->assertFalse($this->failCalled);
     }
 
-    private function getSUT(): UniqueSlugByUser
+    private function getSUT(?Article $current = null): UniqueSlugByUser
     {
-        return new UniqueSlugByUser;
+        return new UniqueSlugByUser($current);
     }
 }

@@ -21,7 +21,7 @@ use Tests\Feature\TestCase;
 
 class RedirectActionsTest extends TestCase
 {
-    public function test_add_redirect_calls_repository_store(): void
+    public function test_add_redirect_calls_repository_replace(): void
     {
         $user = User::factory()->create(['nickname' => uniqid('alice_')]);
         $old = 'old-slug';
@@ -31,7 +31,7 @@ class RedirectActionsTest extends TestCase
             $expectedFromSuffix = '/users/'.$user->nickname.'/'.$old;
             $expectedToSuffix = '/users/'.$user->nickname.'/'.$new;
 
-            $mock->shouldReceive('store')->once()->withArgs(function (array $arg) use ($user, $expectedFromSuffix, $expectedToSuffix): bool {
+            $mock->shouldReceive('replace')->once()->withArgs(function (array $arg) use ($user, $expectedFromSuffix, $expectedToSuffix): bool {
                 return isset($arg['user_id'])
                     && $arg['user_id'] === $user->id
                     && isset($arg['from'])
@@ -60,7 +60,7 @@ class RedirectActionsTest extends TestCase
         $newSlug = urlencode('新スラッグ');
 
         $this->mock(RedirectRepository::class, function (MockInterface $mock) use ($user): void {
-            $mock->shouldReceive('store')->once()->withArgs(function (array $arg) use ($user): bool {
+            $mock->shouldReceive('replace')->once()->withArgs(function (array $arg) use ($user): bool {
                 if (! isset($arg['user_id'], $arg['from'], $arg['to']) || $arg['user_id'] !== $user->id) {
                     return false;
                 }

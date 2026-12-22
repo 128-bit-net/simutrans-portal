@@ -31,4 +31,17 @@ class RedirectRepository
     {
         return $this->model->create($data);
     }
+
+    /**
+     * 転送元ごとに転送先を1つにして保存する。
+     * 転送先が別の転送の元になっていれば消し、行き来したときに転送が循環しないようにする
+     *
+     * @param  array{user_id:int,from:string,to:string}  $data
+     */
+    public function replace(array $data): Redirect
+    {
+        $this->model->newQuery()->whereIn('from', [$data['from'], $data['to']])->delete();
+
+        return $this->store($data);
+    }
 }

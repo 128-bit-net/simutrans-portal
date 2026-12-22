@@ -6,10 +6,15 @@ namespace App\Http\Requests\Article;
 
 use App\Enums\ArticlePostType;
 use App\Enums\ArticleStatus;
+use App\Enums\CategoryType;
+use App\Models\Article;
+use App\Models\User;
 use App\Rules\ImageAttachment;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 abstract class BaseRequest extends FormRequest
 {
@@ -41,7 +46,7 @@ abstract class BaseRequest extends FormRequest
     {
         return [
             'article.categories' => 'present|array',
-            'article.categories.*' => 'required|exists:categories,id',
+            'article.categories.*' => ['required', $this->selectableCategory()],
             'article.tags' => 'present|array',
             'article.tags.*' => 'required|exists:tags,id',
             'article.contents.thumbnail' => ['nullable', 'exists:attachments,id,user_id,'.Auth::id(), resolve(ImageAttachment::class)],
@@ -60,7 +65,7 @@ abstract class BaseRequest extends FormRequest
     {
         return [
             'article.categories' => 'present|array',
-            'article.categories.*' => 'required|exists:categories,id',
+            'article.categories.*' => ['required', $this->selectableCategory()],
             'article.tags' => 'present|array',
             'article.tags.*' => 'required|exists:tags,id',
             'article.contents.thumbnail' => ['nullable', 'exists:attachments,id,user_id,'.Auth::id(), resolve(ImageAttachment::class)],
@@ -82,7 +87,7 @@ abstract class BaseRequest extends FormRequest
     {
         return [
             'article.categories' => 'present|array',
-            'article.categories.*' => 'required|exists:categories,id,type,page',
+            'article.categories.*' => ['required', $this->selectableCategory()->where('type', CategoryType::Page->value)],
             'article.contents.thumbnail' => ['nullable', 'exists:attachments,id,user_id,'.Auth::id(), resolve(ImageAttachment::class)],
             'article.contents.sections' => $this->requiredUnlessDraft('required|min:1').'|array',
             'article.contents.sections.*.type' => 'required|in:caption,text,url,image',
@@ -100,10 +105,40 @@ abstract class BaseRequest extends FormRequest
     {
         return [
             'article.categories' => 'present|array',
-            'article.categories.*' => 'required|exists:categories,id,type,page',
+            'article.categories.*' => ['required', $this->selectableCategory()->where('type', CategoryType::Page->value)],
             'article.contents.thumbnail' => ['nullable', 'exists:attachments,id,user_id,'.Auth::id(), resolve(ImageAttachment::class)],
             'article.contents.markdown' => $this->requiredUnlessDraft().'|string|max:65535',
         ];
+    }
+
+    /**
+     * 更新する記事。新規作成のときは null。
+     * 除外や権限の判断には、書き換えられる入力の article.id ではなくルートの記事を使う
+     */
+    protected function currentArticle(): ?Article
+    {
+        $article = $this->route('article');
+
+        return $article instanceof Article ? $article : null;
+    }
+
+    /**
+     * 選べるカテゴリ。管理者専用のものは管理者だけが新しく付けられる。
+     * 既に付いているものは画面に出ず外せないので、編集を妨げないよう認める
+     */
+    private function selectableCategory(): Exists
+    {
+        $rule = Rule::exists('categories', 'id');
+        $user = Auth::user();
+        if ($user instanceof User && $user->isAdmin()) {
+            return $rule;
+        }
+
+        $attachedIds = $this->currentArticle()?->categories()->pluck('categories.id')->all() ?? [];
+
+        return $rule->where(fn (Builder $query) => $query->where(
+            fn (Builder $query) => $query->where('need_admin', false)->orWhereIn('id', $attachedIds)
+        ));
     }
 
     /**

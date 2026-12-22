@@ -20,14 +20,14 @@ class UpdateRequest extends BaseRequest
     #[\Override]
     protected function baseRule(): array
     {
-        $articleId = $this->integer('article.id');
+        $article = $this->currentArticle();
 
         return [
             'article.status' => ['required', Rule::enum(ArticleStatus::class)],
-            'article.title' => ['required', 'max:255', 'unique:articles,title,'.$articleId, new NgWordRule(NgWords::ARTICLE_TITLE)],
-            'article.slug' => ['required', 'max:255', new NotJustNumbers, new UniqueSlugByUser],
+            'article.title' => ['required', 'max:255', Rule::unique('articles', 'title')->ignore($article), new NgWordRule(NgWords::ARTICLE_TITLE)],
+            'article.slug' => ['required', 'max:255', new NotJustNumbers, new UniqueSlugByUser($article)],
             'article.contents' => 'required|array',
-            'article.published_at' => ['nullable', 'date', resolve(ReservationPublishedAt::class)],
+            'article.published_at' => ['required_if:article.status,'.ArticleStatus::Reservation->value, 'nullable', 'date', resolve(ReservationPublishedAt::class)],
             'article.articles' => 'present|array|max:10',
             'article.articles.*' => 'required|distinct|exists:articles,id,status,publish',
             'should_notify' => 'nullable|boolean',

@@ -7,28 +7,16 @@ namespace App\Rules;
 use App\Models\Article;
 use App\Models\User;
 use Closure;
-use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Translation\PotentiallyTranslatedString;
 
-class UniqueSlugByUser implements DataAwareRule, ValidationRule
+class UniqueSlugByUser implements ValidationRule
 {
     /**
-     * @var array{article?:array{id?:int}}
+     * @param  Article|null  $current  編集中の記事。重複の相手から除く
      */
-    private array $data = [];
-
-    /**
-     * @param  array{article?:array{id?:int}}  $data
-     */
-    #[\Override]
-    public function setData(array $data): static
-    {
-        $this->data = $data;
-
-        return $this;
-    }
+    public function __construct(private readonly ?Article $current = null) {}
 
     /**
      * Run the validation rule.
@@ -56,6 +44,15 @@ class UniqueSlugByUser implements DataAwareRule, ValidationRule
         } else {
             $this->passedForUser($user, $normalizedSlug, $fail);
         }
+
+        // 削除済みの記事も物理削除されるまでは一意制約（user_id, slug）の対象なので、保存前に止める
+        $usedByTrashed = Article::onlyTrashed()
+            ->where('user_id', $this->current->user_id ?? $user->id)
+            ->where('slug', $normalizedSlug)
+            ->exists();
+        if ($usedByTrashed) {
+            $fail('validation.uniqueTrashed')->translate();
+        }
     }
 
     /**
@@ -67,8 +64,8 @@ class UniqueSlugByUser implements DataAwareRule, ValidationRule
     {
         $builder = Article::query()->where('slug', $value);
         // exclude myself
-        if (isset($this->data['article']['id'])) {
-            $builder->where('id', '<>', $this->data['article']['id']);
+        if ($this->current instanceof Article) {
+            $builder->where('id', '<>', $this->current->id);
         }
 
         if ($builder->exists()) {
@@ -97,8 +94,8 @@ class UniqueSlugByUser implements DataAwareRule, ValidationRule
 
         $builder = Article::query()->where('user_id', $user->id)->where('slug', $value);
         // exclude myself
-        if (isset($this->data['article']['id'])) {
-            $builder->where('id', '<>', $this->data['article']['id']);
+        if ($this->current instanceof Article) {
+            $builder->where('id', '<>', $this->current->id);
         }
 
         if ($builder->exists()) {

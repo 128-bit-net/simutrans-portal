@@ -25,7 +25,7 @@ class AddRedirect
         $from = route('articles.show', ['userIdOrNickname' => $user->nickname ?? $user->id, 'articleSlug' => urldecode($oldSlug)]);
         $to = route('articles.show', ['userIdOrNickname' => $user->nickname ?? $user->id, 'articleSlug' => urldecode($newSlug)]);
 
-        $this->redirectRepository->store([
+        $this->redirectRepository->replace([
             'user_id' => $user->id,
             'from' => str_replace($base, '', $from),
             'to' => str_replace($base, '', $to),

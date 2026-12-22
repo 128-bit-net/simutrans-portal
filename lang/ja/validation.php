@@ -124,6 +124,7 @@ return [
     'timezone' => ':attributeには、有効なゾーンを指定してください。',
     'unique' => ':attributeの値は既に存在しています。',
     'uniqueAdmin' => ':attributeの値は既に管理者が使用しています。',
+    'uniqueTrashed' => ':attributeの値は削除済みの記事が使用しています。',
     'uploaded' => ':attributeのアップロードに失敗しました。',
     'url' => ':attributeはURLのみ指定できます。',
     'uuid' => ':attributeに有効なUUIDを指定してください。',
@@ -217,5 +218,12 @@ return [
         'scopes' => 'スコープ',
         'scopes.*' => 'スコープ',
         'credential' => '認証情報',
+    ],
+
+    // 文言に出す値の表示名
+    'values' => [
+        'article.status' => [
+            'reservation' => '予約',
+        ],
     ],
 ];

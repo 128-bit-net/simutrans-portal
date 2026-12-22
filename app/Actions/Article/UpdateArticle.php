@@ -40,7 +40,7 @@ class UpdateArticle
             'status' => $articleStatus,
             'contents' => $updateArticleData->article->contents,
         ];
-        if ($article->is_reservation || $this->inactiveToPublish($article, $articleStatus)) {
+        if ($this->shouldDecidePublishedAt($article, $articleStatus)) {
             $newData['published_at'] = ($this->decidePublishedAt)($updateArticleData->article->publishedAt, $articleStatus);
         }
 
@@ -67,13 +67,18 @@ class UpdateArticle
     }
 
     /**
-     * 初めての公開？
+     * 公開日時を決め直すか。予約にする・予約をやめる・初めて公開するときだけで、
+     * 公開歴のある記事を公開に戻しても元の公開日時を保つ
      */
-    private function inactiveToPublish(Article $article, ArticleStatus $articleStatus): bool
+    private function shouldDecidePublishedAt(Article $article, ArticleStatus $articleStatus): bool
     {
+        if ($article->is_reservation || $articleStatus === ArticleStatus::Reservation) {
+            return true;
+        }
+
         return is_null($article->published_at)
             && $article->is_inactive
-            && ($articleStatus === ArticleStatus::Publish || $articleStatus === ArticleStatus::Reservation);
+            && $articleStatus === ArticleStatus::Publish;
     }
 
     private function shouldUpdateModifiedAt(bool $withoutUpdateModifiedAt): bool
