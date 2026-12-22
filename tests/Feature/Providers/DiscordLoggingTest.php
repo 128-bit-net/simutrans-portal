@@ -6,10 +6,13 @@ namespace Tests\Feature\Providers;
 
 use App\Events\Discord\DiscordInviteCodeCreated;
 use App\Listeners\Discord\OnDiscordInviteCodeCreated;
+use Illuminate\Log\LogManager;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use MarvinLabs\DiscordLogger\Contracts\DiscordWebHook;
+use Mockery;
 use PHPUnit\Framework\Attributes\TestWith;
+use Psr\Log\LoggerInterface;
 use ReflectionProperty;
 use Tests\Feature\TestCase;
 
@@ -50,5 +53,18 @@ class DiscordLoggingTest extends TestCase
         Event::fake();
 
         Event::assertListening(DiscordInviteCodeCreated::class, OnDiscordInviteCodeCreated::class);
+    }
+
+    public function test_招待リンクの記録に訪問者の情報を含めない(): void
+    {
+        $channel = Mockery::mock(LoggerInterface::class);
+        $channel->expects('info')->once()->with('Discord招待リンク生成');
+        $logger = Mockery::mock(LogManager::class);
+        $logger->expects('channel')->with('invite')->andReturn($channel);
+        $this->app->instance('log', $logger);
+
+        event(new DiscordInviteCodeCreated);
+
+        $this->addToAssertionCount(1);
     }
 }
