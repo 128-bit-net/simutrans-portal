@@ -284,4 +284,4 @@ class ArticleRepositoryTest extends TestCase
 ## 関連ドキュメント
 
 - **[README.md](../../README.md)** - プロジェクト概要
-- **[Services と Actions](../../docs/architecture-services-and-actions.md)** - アーキテクチャ全体
+- **[Services と Actions](../../docs/adr/0001-services-actions-separation.md)** - ビジネスロジックの置き場所

@@ -8,6 +8,7 @@ updates:
       github-actions:
         patterns:
           - "*"
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "npm"
     directory: "/"
@@ -17,6 +18,7 @@ updates:
       npm:
         patterns:
           - "*"
+        update-types: ["minor", "patch"]
     # TypeScript 7 は typescript-eslint 未対応で Lint (Frontend) が落ち、group 全体が止まる（docs/dependency-debt.md 参照）。
     # markdown-it 15 は linkify の fuzzy link 既定 off でユーザー投稿記事の表示が無言で変わりうる（同上）。
     # 解除条件: typescript-eslint が TS 7.0 系対応したら / Markdown 描画テスト追加後に、それぞれ ignore を外す。
@@ -34,6 +36,7 @@ updates:
       composer:
         patterns:
           - "*"
+        update-types: ["minor", "patch"]
     # guzzle 8 は guzzle 7 限定の依存が残り上げられない（上流待ち）。
     # spatie/laravel-backup 10.4 以降は PHP ^8.4 必須で、本番の PHP 8.3 と両立しない（インフラ依存）。
     # 解除条件: 依存が guzzle 8 に対応したら / 本番の PHP が 8.4 以上になったら、それぞれ ignore を外す（docs/dependency-debt.md 参照）。

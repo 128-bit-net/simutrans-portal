@@ -58,14 +58,20 @@ PAK関連4ファイルと API 契約仕様1ファイルが**対応する実装�
 
 - `tools/docs-policy.json` の `livingDocs` に列挙されたファイルのみ許可。現在の一覧:
   `README.md` / `CLAUDE.md` / `AGENTS.md` / `CODE_OF_CONDUCT.md` / `docs/README.md` /
-  `docs/coding-standards.md`
+  `docs/coding-standards.md` と、コードのそばに置く README 7 本
+  （`.github/workflows/` / `app/Console/` / `app/Repositories/` / `database/` /
+  `resources/develop/` / `resources/js/` /
+  `tests/Unit/Services/FileInfo/Extractors/file/makeobjs/`。
+  理由は [ADR-0008](adr/0008-lint-readmes-outside-docs.md)）
+- 検査する場所は同じファイルの `scanRoots`。`.agents/`・`.github/skills/`・
+  `.github/copilot-instructions.md` と、サブモジュールの `resources/develop/simutrans/` は対象外
 - allowlist へ追加する場合は、追加理由を ADR として残すこと。
 - 生きた文書は「常に現在を反映する義務」を負う。義務を果たせない文書は
   records 化（日付を付けて凍結）するか削除する。
 
 ## 禁止事項（lint がエラーにする）
 
-- allowlist 外の「現在形 md」を docs/ やルートに置くこと
+- allowlist 外の「現在形 md」を `scanRoots` の場所（docs/・ルート・`app/` などのコードのディレクトリ）に置くこと
 - `temp` / `tmp` / `draft` / `wip` という名前のディレクトリ
 - `INDEX.md` / `index.md` / `TODO.md` というファイル名
 - リポジトリ外への絶対パスリンク（`~/`、ドライブレター、`file://`）
