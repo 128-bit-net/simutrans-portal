@@ -347,6 +347,4 @@ php artisan schema:dump --prune
 
 ## 関連ドキュメント
 
-- **[Models](../app/Models/README.md)** - Eloquent Model
-- **[Enums](../app/Enums/README.md)** - Enum定義
 - **[README.md](../README.md)** - プロジェクト概要

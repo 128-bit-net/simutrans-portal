@@ -157,8 +157,7 @@ resources/js/
 ├── __tests__/           # テストファイル
 │   ├── components/
 │   ├── features/
-│   ├── setup.ts
-│   └── README.md
+│   └── setup.ts
 │
 ├── front.ts             # フロントエントリーポイント
 ├── mypage.ts            # マイページエントリーポイント

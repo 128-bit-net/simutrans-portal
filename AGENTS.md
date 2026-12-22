@@ -8,6 +8,7 @@ Laravel Boost の生成先も config/boost.php でこのファイルと .agents/
 - プロジェクト固有スキルの正本は .agents/skills。Claudeでは `pwsh -File scripts/setup-agent-links.ps1` で .claude/skills をそこへのジャンクションにする。
 - ユーザー共通スキル・エージェントは各クライアントのユーザー設定から利用し、プロジェクトへコピーしない。
 - Boost MCP はClaudeの .mcp.json、Codexの .codex/config.toml に設定済み。APP_ENV=local はMCPプロセスにだけ適用し、アプリ全体の .env は変更しない。
+- `.env`・`credential.json` は開かない・表示しない。設定は `php artisan config:show <キー>` で、秘密でないキーを1つずつ確かめる（`database` のように秘密を含むまとまりごと表示しない）。
 - MCPやスキルは現在のクライアントで利用できる機能を確認する。Boostが未接続なら、接続を直してからBoost必須の作業を進める。
 - 指示・スキルを変更するときは正本を編集する。Claude専用の指示コピーは増やさない。
 
@@ -17,6 +18,14 @@ Laravel Boost の生成先も config/boost.php でこのファイルと .agents/
 - `npm run lint`・`npm run format`・`npm run check` はファイルを自動修正する。検証だけなら `npx eslint .`・`npm run format:check` を使う。
 - 文書は docs/README.md と tools/docs-policy.json に従い、`npm run docs` で確認する。
 - Boost更新は `php artisan boost:update --env=local --no-interaction`。更新後もCLAUDE.mdの参照入口、共有スキルのリンク、両クライアントのMCP環境設定を確認する。
+
+## 本番と git
+
+- 既定のブランチは `master`。`master` から切り、PR も `master` へ出す。コミットメッセージは `<type>: <subject>`（feat/fix/docs/style/refactor/test/chore）。
+- **タグの push は本番への配備になる**。名前を問わず、CI の後に `.github/workflows/main.yml` の `deploy` が走り、`migrate --force` も実行する。ユーザーの指示なしにタグを作らない・push しない。
+- マイグレーションを含む版は、配備の前に戻し方を決める（旧タグに戻してからでは `migrate:rollback` で戻せない）。
+- 本番は `APP_DEBUG=false` を保つ。本番で `cache:clear` を実行しない（[app/Console/README.md](app/Console/README.md)）。
+- `migrate:fresh` は全テーブルを消す。手元の検証用 DB だけで使い、先に `php artisan config:show` で `database.connections.mysql.host` と `database.connections.mysql.database` を確かめる。
 
 ## Repository層の設計方針
 
@@ -117,7 +126,6 @@ This project has domain-specific skills available. You MUST activate the relevan
 - Run Artisan commands directly via the command line (e.g., `php artisan route:list`). Use `php artisan list` to discover available commands and `php artisan [command] --help` to check parameters.
 - Inspect routes with `php artisan route:list`. Filter with: `--method=GET`, `--name=users`, `--path=api`, `--except-vendor`, `--only-vendor`.
 - Read configuration values using dot notation: `php artisan config:show app.name`, `php artisan config:show database.default`. Or read config files directly from the `config/` directory.
-- To check environment variables, read the `.env` file directly.
 
 ## Tinker
 
