@@ -19,38 +19,33 @@ type Props = {
 export const TagModal = ({ tag, onClose, onSave }: Props) => {
   const [name, setName] = useState(tag?.name ?? "");
   const [description, setDescription] = useState(tag?.description ?? "");
-  const { error, isLoading, handleSave } = useModelModal();
-  const { handleErrorWithContext } = useErrorHandler({ component: "TagModal" });
+  const { errors, isLoading, handleSave } = useModelModal();
+  const { handleSilent } = useErrorHandler({ component: "TagModal" });
 
   // tag が null の場合はモーダルを非表示にする
   if (!tag) return null;
-
-  // errorの型アサーションを追加
-  const validationErrors =
-    typeof error === "object" && error !== null && "errors" in error
-      ? (error as { errors?: Record<string, string[]> }).errors
-      : undefined;
 
   const onSaveClick = async () => {
     await handleSave(
       () =>
         tag.id
           ? axios.post<
-              Tag.MypageEdit,
-              AxiosResponse<Tag.MypageEdit>,
+              { data: Tag.MypageEdit },
+              AxiosResponse<{ data: Tag.MypageEdit }>,
               { name?: string; description: string }
             >(`/api/v2/tags/${tag.id}`, { description })
           : axios.post<
-              Tag.MypageEdit,
-              AxiosResponse<Tag.MypageEdit>,
+              { data: Tag.MypageEdit },
+              AxiosResponse<{ data: Tag.MypageEdit }>,
               { name?: string; description: string }
             >(`/api/v2/tags`, { name, description }),
       {
         onSuccess: (res) => {
-          onSave?.(res.data as Tag.MypageEdit);
+          onSave?.(res.data.data);
         },
         onError: (err) => {
-          handleErrorWithContext(err, { action: "save" });
+          // 画面への通知は handleSave がトーストで出す
+          handleSilent(err, { action: "save" });
         },
       }
     );
@@ -65,15 +60,7 @@ export const TagModal = ({ tag, onClose, onSave }: Props) => {
       <div className="grid gap-x-4 mb-4">
         <div>
           <FormCaption>名前</FormCaption>
-          <TextError>
-            {(() => {
-              const nameError = validationErrors?.["name"];
-              if (Array.isArray(nameError)) {
-                return nameError.join("\n");
-              }
-              return nameError || undefined;
-            })()}
-          </TextError>
+          <TextError>{errors?.name?.join("\n")}</TextError>
           <Input
             aria-label="名前"
             type="text"
@@ -90,15 +77,7 @@ export const TagModal = ({ tag, onClose, onSave }: Props) => {
         </div>
         <div>
           <FormCaption>説明</FormCaption>
-          <TextError>
-            {(() => {
-              const descError = validationErrors?.["description"];
-              if (Array.isArray(descError)) {
-                return descError.join("\n");
-              }
-              return descError || undefined;
-            })()}
-          </TextError>
+          <TextError>{errors?.description?.join("\n")}</TextError>
           <Textarea
             aria-label="説明"
             rows={4}

@@ -4,7 +4,6 @@ import { twMerge } from "tailwind-merge";
 import { DataTable, DataTableHeader } from "@/components/layout/DataTable";
 import {
   articleFilter,
-  compareArticleValues,
   PostTypeText,
   StatusClass,
   StatusText,
@@ -13,16 +12,12 @@ import { format } from "date-fns";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import Input from "@/components/ui/Input";
+import { useSortedPage } from "@/hooks/useSortedPage";
 
 type Props = {
   articles: Article.MypageShow[];
   limit: number;
   onClick?: (article: Article.MypageShow) => void;
-};
-
-type Sort = {
-  column: keyof Article.MypageShow;
-  order: "asc" | "desc";
 };
 
 const headers: DataTableHeader<keyof Article.MypageShow>[] = [
@@ -46,35 +41,23 @@ export const ArticleTable = ({ articles, limit, onClick }: Props) => {
   const [postTypeFilter, setPostTypeFilter] = useState<ArticlePostType | "">(
     ""
   );
-  const [sort, setSort] = useState<Sort>({
-    column: "modified_at",
-    order: "desc",
-  });
-  const [current, setCurrent] = useState(1);
 
-  const filtereArticles = articleFilter(articles, criteria)
+  const filteredArticles = articleFilter(articles, criteria)
     .filter((article) => !statusFilter || article.status === statusFilter)
     .filter(
       (article) => !postTypeFilter || article.post_type === postTypeFilter
     );
 
-  const totalPages = Math.ceil(filtereArticles.length / limit);
-
-  const sortedArticles = [...filtereArticles].sort((a, b) => {
-    const result = compareArticleValues(
-      a[sort.column] ?? 0,
-      b[sort.column] ?? 0
-    );
-    return sort.order === "asc" ? result : -result;
-  });
-
-  const onSort = (column: keyof Article.MypageShow) => {
-    setSort((prev) =>
-      prev.column === column
-        ? { column, order: prev.order === "asc" ? "desc" : "asc" }
-        : { column, order: "asc" }
-    );
-  };
+  const { sorted, sort, onSort, page, totalPages, setPage, toFirstPage } =
+    useSortedPage(filteredArticles, {
+      limit,
+      initialSort: { column: "modified_at", order: "desc" },
+      // 集計の無い記事は 0 件と表示するので、並べ替えでも 0 とみなす
+      getValue: (article, column) =>
+        column === "total_view_count" || column === "total_conversion_count"
+          ? (article[column]?.count ?? 0)
+          : article[column],
+    });
 
   const createUrl = `${import.meta.env.VITE_APP_URL}/mypage/articles/create`;
   return (
@@ -90,9 +73,10 @@ export const ArticleTable = ({ articles, limit, onClick }: Props) => {
             className="w-full"
             aria-label="ステータスで絞り込む"
             value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as ArticleStatus | "")
-            }
+            onChange={(e) => {
+              setStatusFilter(e.target.value as ArticleStatus | "");
+              toFirstPage();
+            }}
             options={{
               "": "すべてのステータス",
               publish: StatusText["publish"],
@@ -108,9 +92,10 @@ export const ArticleTable = ({ articles, limit, onClick }: Props) => {
             className="w-full"
             aria-label="投稿形式で絞り込む"
             value={postTypeFilter}
-            onChange={(e) =>
-              setPostTypeFilter(e.target.value as ArticlePostType | "")
-            }
+            onChange={(e) => {
+              setPostTypeFilter(e.target.value as ArticlePostType | "");
+              toFirstPage();
+            }}
             options={{
               "": "すべての投稿形式",
               "addon-post": PostTypeText["addon-post"],
@@ -126,24 +111,23 @@ export const ArticleTable = ({ articles, limit, onClick }: Props) => {
             type="search"
             aria-label="記事を検索"
             value={criteria}
-            onChange={(e) => setCriteria(e.target.value)}
+            onChange={(e) => {
+              setCriteria(e.target.value);
+              toFirstPage();
+            }}
             placeholder="検索"
           />
         </div>
         <div className="grow"></div>
-        <Pagination
-          total={totalPages}
-          current={current}
-          onChange={setCurrent}
-        />
+        <Pagination total={totalPages} current={page} onChange={setPage} />
       </div>
       <div className="relative overflow-x-auto">
         <DataTable
           headers={headers}
-          data={sortedArticles}
+          data={sorted}
           sort={sort}
           limit={limit}
-          current={current}
+          current={page}
           onSort={onSort}
           renderRow={(article) => (
             <tr

@@ -1,7 +1,6 @@
 import {
   articleFilter,
   canChoosePublish,
-  compareArticleValues,
   createContents,
   deepCopy,
   PostTypeText,
@@ -30,71 +29,6 @@ describe("articleUtil", () => {
         expect(canChoosePublish(status, initialStatus)).toBe(expected);
       }
     );
-  });
-
-  describe("compareArticleValues", () => {
-    it("両方nullの場合は0を返す", () => {
-      expect(compareArticleValues(null, null)).toBe(0);
-    });
-
-    it("aがnullの場合は0を返す", () => {
-      expect(compareArticleValues(null, "value")).toBe(0);
-    });
-
-    it("bがnullの場合は0を返す", () => {
-      expect(compareArticleValues("value", null)).toBe(0);
-    });
-
-    it("数値の比較ができる", () => {
-      expect(compareArticleValues(1, 2)).toBeLessThan(0);
-      expect(compareArticleValues(2, 1)).toBeGreaterThan(0);
-      expect(compareArticleValues(5, 5)).toBe(0);
-    });
-
-    it("文字列の比較ができる", () => {
-      expect(compareArticleValues("abc", "def")).toBeLessThan(0);
-      expect(compareArticleValues("def", "abc")).toBeGreaterThan(0);
-      expect(compareArticleValues("test", "test")).toBe(0);
-    });
-
-    it("日付文字列の比較ができる", () => {
-      expect(
-        compareArticleValues("2024-01-01 00:00:00", "2024-12-31 00:00:00")
-      ).toBeLessThan(0);
-      expect(
-        compareArticleValues("2024-12-31 00:00:00", "2024-01-01 00:00:00")
-      ).toBeGreaterThan(0);
-    });
-
-    it("日付パースに失敗した場合は文字列比較にフォールバック", () => {
-      const result = compareArticleValues("invalid-date", "2024-01-01");
-      expect(typeof result).toBe("number");
-    });
-
-    it("Countオブジェクトの比較ができる", () => {
-      const count1: Count = {
-        id: 1,
-        article_id: 1,
-        user_id: 1,
-        type: 1,
-        period: "2024-01",
-        count: 10,
-      };
-      const count2: Count = {
-        id: 2,
-        article_id: 1,
-        user_id: 1,
-        type: 1,
-        period: "2024-01",
-        count: 20,
-      };
-      expect(compareArticleValues(count1, count2)).toBeLessThan(0);
-      expect(compareArticleValues(count2, count1)).toBeGreaterThan(0);
-    });
-
-    it("型が異なる場合は0を返す", () => {
-      expect(compareArticleValues(123, "123")).toBe(0);
-    });
   });
 
   describe("articleFilter", () => {

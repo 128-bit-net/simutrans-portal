@@ -33,7 +33,8 @@ export const SectionForm = () => {
 
   const add = (type: SectionType) => {
     updateContents<ArticleContent.Page>((draft) => {
-      draft.sections.push(template[type]);
+      // 項目を区別できるよう、毎回別のオブジェクトにする
+      draft.sections.push({ ...template[type] });
     });
   };
   const remove = (index: number) => {
@@ -106,14 +107,20 @@ export const SectionForm = () => {
                     idx={idx}
                     section={s}
                     onUploaded={(a) => {
+                      // 待っている間に並べ替えや削除をすることがあるので、始めたときの位置ではなく項目そのものを探す
+                      const current = useArticleEditor.getState().article
+                        .contents as ArticleContent.Page;
+                      const target = current.sections.indexOf(s);
+
                       useArticleEditor.setState((state) => {
                         // アップロードした画像を同時にセットする
                         state.attachments.unshift(a);
                         if (
                           "sections" in state.article.contents &&
-                          "id" in state.article.contents.sections[idx]
+                          target >= 0 &&
+                          "id" in state.article.contents.sections[target]
                         ) {
-                          state.article.contents.sections[idx].id = a.id;
+                          state.article.contents.sections[target].id = a.id;
                         }
                       });
                     }}

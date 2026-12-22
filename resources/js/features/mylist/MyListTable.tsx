@@ -24,7 +24,7 @@ interface MyListTableProps {
  * マイリスト一覧テーブルコンポーネント
  */
 export const MyListTable = ({ lists, onEdit, onDelete }: MyListTableProps) => {
-  const { showSuccess } = useToast();
+  const { showSuccess, showError } = useToast();
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const handleCopyPublicUrl = async (list: MyListShow) => {
@@ -36,7 +36,7 @@ export const MyListTable = ({ lists, onEdit, onDelete }: MyListTableProps) => {
       showSuccess("公開URLをコピーしました");
       setTimeout(() => setCopiedId(null), 2000);
     } else {
-      // showError はここでは不要（copyToClipboardが失敗時alert表示）
+      showError("公開URLをコピーできませんでした");
     }
   };
 
@@ -152,8 +152,8 @@ export const MyListEditModal = ({
   onClose,
   onSuccess,
 }: MyListEditModalProps) => {
-  const { showSuccess } = useToast();
-  const { isLoading, error, handleSave } = useModelModal();
+  const { isLoading, error, errors, handleSave } = useModelModal();
+  const message = errors ? flattenValidationErrors(errors) : error;
   const [title, setTitle] = useState(list?.title || "");
   const [note, setNote] = useState(list?.note || "");
   const [isPublic, setIsPublic] = useState(list?.is_public || false);
@@ -184,9 +184,6 @@ export const MyListEditModal = ({
           ? "マイリストを更新しました"
           : "マイリストを作成しました",
         onSuccess: () => {
-          showSuccess(
-            list ? "マイリストを更新しました" : "マイリストを作成しました"
-          );
           onSuccess();
         },
       }
@@ -202,9 +199,9 @@ export const MyListEditModal = ({
       title={list ? "マイリストを編集" : "マイリストを作成"}
       onClose={onClose}
     >
-      {error && (
+      {message && (
         <div className="v2-card v2-card-danger mb-4" role="alert">
-          <p className="v2-text-body">{error}</p>
+          <p className="v2-text-body whitespace-pre-line">{message}</p>
         </div>
       )}
 

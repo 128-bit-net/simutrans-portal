@@ -1,9 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { MyListTable } from "@/features/mylist/MyListTable";
+import axios from "axios";
+import { MyListEditModal, MyListTable } from "@/features/mylist/MyListTable";
+import { AppWrapper } from "@/components/AppWrapper";
 import { ToastProvider } from "@/providers/ToastProvider";
 import type { MyListShow } from "@/types/models/MyList";
+
+vi.mock("axios", () => ({ default: vi.fn() }));
 
 describe("MyListTable コンポーネント", () => {
   const mockLists: MyListShow[] = [
@@ -153,5 +157,67 @@ describe("MyListTable コンポーネント", () => {
     expect(
       screen.getByText("マイリストがありません。新しく作成してください。")
     ).toBeInTheDocument();
+  });
+
+  it("公開URLをコピーできなかったときは知らせる", async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error()) },
+      configurable: true,
+    });
+    render(
+      <AppWrapper>
+        <MyListTable lists={mockLists} onEdit={vi.fn()} onDelete={vi.fn()} />
+      </AppWrapper>
+    );
+
+    await user.click(screen.getByText("URLコピー"));
+
+    expect(
+      await screen.findByText("公開URLをコピーできませんでした")
+    ).toBeInTheDocument();
+  });
+
+  it("保存の成功は1回だけ知らせる", async () => {
+    vi.mocked(axios).mockResolvedValueOnce({ data: {} });
+    const user = userEvent.setup();
+    render(
+      <AppWrapper>
+        <MyListEditModal
+          list={mockLists[0]}
+          onClose={vi.fn()}
+          onSuccess={vi.fn()}
+        />
+      </AppWrapper>
+    );
+
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    expect(await screen.findAllByText("マイリストを更新しました")).toHaveLength(
+      1
+    );
+  });
+
+  it("入力内容の誤りを画面に出す", async () => {
+    vi.mocked(axios).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: {
+        status: 422,
+        data: { errors: { title: ["タイトルが長すぎます"] } },
+      },
+    });
+    const user = userEvent.setup();
+    render(
+      <AppWrapper>
+        <MyListEditModal list={null} onClose={vi.fn()} onSuccess={vi.fn()} />
+      </AppWrapper>
+    );
+
+    await user.type(screen.getByRole("textbox", { name: /タイトル/ }), "a");
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "タイトルが長すぎます"
+    );
   });
 });

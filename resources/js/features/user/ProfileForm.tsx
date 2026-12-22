@@ -1,10 +1,11 @@
 import TextError from "@/components/ui/TextError";
 import TextSub from "@/components/ui/TextSub";
 import { useAxiosError } from "@/hooks/useAxiosError";
+import { useLatest } from "@/hooks/useLatest";
 import { AttachmentField } from "@/features/attachments/AttachmentField";
 import TextBadge from "@/components/ui/TextBadge";
 import axios from "axios";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { handleError } from "@/lib/errorHandler";
 import { FormCaption } from "@/components/ui/FormCaption";
 import MultiColumn from "@/components/ui/MultiColumn";
@@ -31,11 +32,18 @@ export const ProfileForm = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const { getError, setValidationErrorFrom } = useAxiosError();
 
-  const updateProfileData = (patch: Partial<Profile.Edit["data"]>) =>
+  const [isSaving, setIsSaving] = useState(false);
+  // アップロードの完了時にも呼ばれるので、待っている間の入力を含む最新の値に重ねる
+  const latestUser = useLatest(user);
+  const latestAttachments = useLatest(attachments);
+
+  const updateProfileData = (patch: Partial<Profile.Edit["data"]>) => {
+    const { profile, ...rest } = latestUser.current;
     onChangeUser({
-      ...user,
-      profile: { ...user.profile, data: { ...user.profile.data, ...patch } },
+      ...rest,
+      profile: { ...profile, data: { ...profile.data, ...patch } },
     });
+  };
 
   const addWebsite = () => {
     if (user.profile.data.website.length >= 10) {
@@ -53,12 +61,17 @@ export const ProfileForm = ({
   };
 
   const save = async () => {
+    setIsSaving(true);
     try {
       const res = await axios.post("/api/v2/profile", { user });
       if (res.status === 200) {
+        // 画面が移るまでボタンは無効のままにする
         window.location.href = `/mypage/profile?updated=1`;
+        return;
       }
+      setIsSaving(false);
     } catch (error) {
+      setIsSaving(false);
       if (setValidationErrorFrom(error)) {
         containerRef.current?.scrollIntoView({
           behavior: "smooth",
@@ -132,7 +145,7 @@ export const ProfileForm = ({
           attachmentableType="Profile"
           onUploaded={(a) => {
             updateProfileData({ avatar: a.id });
-            onChangeAttachments([a, ...attachments]);
+            onChangeAttachments([a, ...latestAttachments.current]);
           }}
           onSelectAttachment={(attachmentId) =>
             updateProfileData({ avatar: attachmentId })
@@ -216,8 +229,8 @@ export const ProfileForm = ({
       </div>
 
       <div className="v2-divider pt-4">
-        <Button size="lg" onClick={save}>
-          保存
+        <Button size="lg" onClick={save} disabled={isSaving}>
+          {isSaving ? "保存中..." : "保存"}
         </Button>
       </div>
     </div>

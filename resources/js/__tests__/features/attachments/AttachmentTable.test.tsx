@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import axios from "axios";
+import { describe, it, expect, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AttachmentTable } from "@/features/attachments/AttachmentTable";
 
@@ -152,5 +154,42 @@ describe("AttachmentTable のページ送り", () => {
     // 1ページ目（作成日の降順で file-20 〜 file-06）のまま
     expect(screen.getByText("file-20.zip")).toBeInTheDocument();
     expect(screen.queryByText("file-05.zip")).not.toBeInTheDocument();
+  });
+
+  it("続けて削除しても、先に消したファイルが戻らない", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const finishes: ((value: unknown) => void)[] = [];
+    vi.spyOn(axios, "delete").mockImplementation(
+      () => new Promise((resolve) => finishes.push(resolve))
+    );
+    const Page = () => {
+      const [attachments, setAttachments] = useState(
+        makeAttachments(numbered("file", 3))
+      );
+      return (
+        <AttachmentTable
+          attachments={attachments}
+          limit={LIMIT}
+          attachmentableId={null}
+          attachmentableType={null}
+          types={["file"]}
+          selected={null}
+          onChangeAttachments={setAttachments}
+        />
+      );
+    };
+    render(<Page />);
+
+    const buttons = screen.getAllByRole("button", { name: "削除" });
+    await user.click(buttons[0]);
+    await user.click(buttons[1]);
+    for (const finish of finishes) {
+      await act(async () => finish({ status: 200 }));
+    }
+
+    expect(screen.queryByText("file-03.zip")).not.toBeInTheDocument();
+    expect(screen.queryByText("file-02.zip")).not.toBeInTheDocument();
+    expect(screen.getByText("file-01.zip")).toBeInTheDocument();
   });
 });
