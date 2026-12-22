@@ -181,27 +181,13 @@ class FrontArticleRepository
     }
 
     /**
-     * 新着記事一覧取得(PAKごと)
-     *
-     * @return Collection<int,Article>
-     */
-    public function getLatest(string $pak, int $limit = 24): Collection
-    {
-        return $this->latestPakQuery($pak)
-            ->select(['articles.*', 'users.nickname as user_nickname'])
-            ->distinct()
-            ->limit($limit)
-            ->get();
-    }
-
-    /**
      * 新着カード用。一覧のカードと同じタグを出すため、pak と種類のカテゴリを表示順で読み込む
      *
      * @return Collection<int, Article>
      */
     public function getLatestForCards(string $pak, int $limit): Collection
     {
-        return $this->latestPakQuery($pak)
+        return $this->orderByLatest($this->pakQuery($pak))
             ->select([
                 'articles.id', 'articles.user_id', 'articles.title', 'articles.slug',
                 'articles.post_type', 'articles.contents', 'articles.published_at', 'articles.modified_at',
@@ -288,37 +274,6 @@ class FrontArticleRepository
     }
 
     /**
-     * 一般記事一覧取得
-     *
-     * @return Collection<int,Article>
-     */
-    public function getPages(int $limit = 24): Collection
-    {
-        $query = $this->model->query()
-            ->select(['articles.*', 'users.nickname as user_nickname'])
-            ->distinct()
-            ->withoutGlobalScopes();
-
-        $this->joinActiveUsers($query);
-
-        $query->whereNotExists(function ($subQuery): void {
-            $subQuery->select('article_category.article_id')
-                ->from('article_category')
-                ->join('categories', 'article_category.category_id', '=', 'categories.id')
-                ->whereColumn('article_category.article_id', 'articles.id')
-                ->where('categories.type', CategoryType::Page)
-                ->where('categories.slug', 'announce');
-        });
-
-        $this->wherePublished($query);
-        $this->wherePagePostTypes($query);
-        $this->orderByLatest($query);
-        $query->limit($limit);
-
-        return $query->get();
-    }
-
-    /**
      * その他のPAK記事一覧取得
      *
      * @return LengthAwarePaginator<int,Article>
@@ -347,27 +302,6 @@ class FrontArticleRepository
         $this->applyListFilter($query, $filter);
 
         return $query->paginate($limit);
-    }
-
-    /**
-     * トップページ用アナウンス記事のみを取得
-     *
-     * @return array{announces: Collection<int,Article>}
-     */
-    public function getTopPageArticles(int $announcesLimit = 3): array
-    {
-        $results = $this->buildTopPageQuery(
-            'announces',
-            CategoryType::Page,
-            'announce',
-            '=',
-            [ArticlePostType::Page, ArticlePostType::Markdown],
-            $announcesLimit
-        )->get();
-
-        return [
-            'announces' => $results->where('article_type', 'announces')->values(),
-        ];
     }
 
     /**
@@ -567,14 +501,6 @@ class FrontArticleRepository
     /**
      * @return Builder<Article>
      */
-    private function latestPakQuery(string $pak): Builder
-    {
-        return $this->orderByLatest($this->pakQuery($pak));
-    }
-
-    /**
-     * @return Builder<Article>
-     */
     private function pakQuery(string $pak): Builder
     {
         $query = $this->model->query()->withoutGlobalScopes();
@@ -589,39 +515,5 @@ class FrontArticleRepository
         $this->wherePublished($query);
 
         return $this->whereAddonPostTypes($query);
-    }
-
-    /**
-     * トップページ用の個別クエリを構築
-     *
-     * @param  array<ArticlePostType>  $postTypes
-     * @return Builder<Article>
-     */
-    private function buildTopPageQuery(
-        string $articleType,
-        CategoryType $categoryType,
-        string $categorySlug,
-        string $categoryOperator,
-        array $postTypes,
-        int $limit
-    ): Builder {
-        return $this->model->query()
-            ->select(['articles.id', 'articles.title', 'articles.user_id', 'articles.modified_at', 'articles.published_at', 'articles.slug', 'users.nickname as user_nickname'])
-            ->selectRaw('? as article_type', [$articleType])
-            ->distinct()
-            ->withoutGlobalScopes()
-            ->join('users', 'articles.user_id', '=', 'users.id')
-            ->join('article_category', 'articles.id', '=', 'article_category.article_id')
-            ->join('categories', function (JoinClause $joinClause) use ($categoryType, $categorySlug, $categoryOperator): void {
-                $joinClause->on('article_category.category_id', '=', 'categories.id')
-                    ->where('categories.type', $categoryType)
-                    ->where('categories.slug', $categoryOperator, $categorySlug);
-            })
-            ->where('articles.status', ArticleStatus::Publish)
-            ->whereNull('articles.deleted_at')
-            ->whereNull('users.deleted_at')
-            ->whereIn('articles.post_type', $postTypes)
-            ->latest('articles.modified_at')
-            ->limit($limit);
     }
 }

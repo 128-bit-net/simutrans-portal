@@ -9,10 +9,9 @@ use App\Models\Article;
 use App\Models\Category;
 use App\Models\User;
 use App\Repositories\Article\FrontArticleRepository;
-use Illuminate\Database\Eloquent\Collection;
 use Tests\Feature\TestCase;
 
-class GetLatestTest extends TestCase
+class PaginateLatestTest extends TestCase
 {
     private FrontArticleRepository $articleRepository;
 
@@ -33,14 +32,12 @@ class GetLatestTest extends TestCase
         $category = Category::where('type', CategoryType::Pak)->where('slug', '128-japan')->firstOrFail();
         $article->categories()->save($category);
 
-        $result = $this->articleRepository->getLatest('128-japan', 10);
+        $result = $this->articleRepository->paginateLatest('128-japan', 10);
 
-        $this->assertInstanceOf(Collection::class, $result);
         $this->assertCount(1, $result);
         $firstArticle = $result->first();
         $this->assertNotNull($firstArticle);
         $this->assertEquals($article->id, $firstArticle->id);
-        $this->assertNotNull($firstArticle->user_nickname);
     }
 
     public function test件数制限(): void
@@ -52,9 +49,10 @@ class GetLatestTest extends TestCase
             $article->categories()->save($category);
         }
 
-        $result = $this->articleRepository->getLatest('128', 5);
+        $result = $this->articleRepository->paginateLatest('128', 5);
 
         $this->assertCount(5, $result, '指定した件数のみ取得できること');
+        $this->assertSame(10, $result->total());
     }
 
     public function test異なる_pak(): void
@@ -69,7 +67,7 @@ class GetLatestTest extends TestCase
         $category64 = Category::where('type', CategoryType::Pak)->where('slug', '64')->first();
         $article64->categories()->save($category64);
 
-        $result = $this->articleRepository->getLatest('128', 10);
+        $result = $this->articleRepository->paginateLatest('128', 10);
 
         $this->assertCount(1, $result, 'pak128のみ取得できること');
         $this->assertEquals($article128->id, $result->first()->id);
@@ -84,7 +82,7 @@ class GetLatestTest extends TestCase
         $category = Category::where('type', CategoryType::Pak)->where('slug', '128')->firstOrFail();
         $article->categories()->save($category);
 
-        $result = $this->articleRepository->getLatest('128', 10);
+        $result = $this->articleRepository->paginateLatest('128', 10);
 
         $this->assertEmpty($result, '削除済みユーザーの記事は除外されること');
     }
@@ -96,7 +94,7 @@ class GetLatestTest extends TestCase
         $category = Category::where('type', CategoryType::Pak)->where('slug', '128')->firstOrFail();
         $article->categories()->save($category);
 
-        $result = $this->articleRepository->getLatest('128', 10);
+        $result = $this->articleRepository->paginateLatest('128', 10);
 
         $this->assertEmpty($result, '非公開記事は除外されること');
     }
@@ -108,7 +106,7 @@ class GetLatestTest extends TestCase
         $category = Category::where('type', CategoryType::Pak)->where('slug', '128')->firstOrFail();
         $article->categories()->save($category);
 
-        $result = $this->articleRepository->getLatest('128', 10);
+        $result = $this->articleRepository->paginateLatest('128', 10);
 
         $this->assertEmpty($result, '論理削除された記事は除外されること');
     }
@@ -128,7 +126,7 @@ class GetLatestTest extends TestCase
         $pageArticle = Article::factory()->page()->publish()->create(['user_id' => $this->user->id]);
         $pageArticle->categories()->save($category);
 
-        $result = $this->articleRepository->getLatest('128', 10);
+        $result = $this->articleRepository->paginateLatest('128', 10);
 
         $this->assertCount(2, $result, 'アドオン投稿タイプのみ取得できること');
     }
@@ -151,7 +149,7 @@ class GetLatestTest extends TestCase
         ]);
         $newArticle->categories()->save($category);
 
-        $result = $this->articleRepository->getLatest('128', 10);
+        $result = $this->articleRepository->paginateLatest('128', 10);
 
         $firstArticle = $result->first();
         $this->assertNotNull($firstArticle);
