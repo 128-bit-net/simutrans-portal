@@ -342,9 +342,7 @@ npm run format
 
 ### エラーハンドリング
 
-エラー処理の詳細については **[docs/error-handling.md](../../docs/error-handling.md)** を参照してください。
-
-基本ルール：
+基本ルール（実装は [lib/errorHandler.ts](lib/errorHandler.ts)）：
 
 - API エラーは `useErrorHandler` フックまたは `handleError` 関数を使用
 - バリデーションエラー（422）は `useAxiosError` でフォームにインライン表示

@@ -1,8 +1,20 @@
 {
   "$comment": "E:/chore/template_repo/docs/migration.md Phase 0〜3 完了（旧5分類は解消済み、禁止名検査・CI連携とも有効）。livingDocs の追加理由は docs/adr/0004 以降を参照。",
   "scanRoots": {
-    "recursive": ["docs"],
-    "flat": ["."]
+    "recursive": [
+      "docs",
+      "app",
+      "config",
+      "database",
+      "resources/css",
+      "resources/js",
+      "resources/views",
+      "routes",
+      "scripts",
+      "tests",
+      "tools"
+    ],
+    "flat": [".", ".github/workflows", "resources", "resources/develop"]
   },
   "livingDocs": [
     "README.md",
@@ -10,7 +22,14 @@
     "AGENTS.md",
     "CODE_OF_CONDUCT.md",
     "docs/README.md",
-    "docs/coding-standards.md"
+    "docs/coding-standards.md",
+    ".github/workflows/README.md",
+    "app/Console/README.md",
+    "app/Repositories/README.md",
+    "database/README.md",
+    "resources/develop/README.md",
+    "resources/js/README.md",
+    "tests/Unit/Services/FileInfo/Extractors/file/makeobjs/README.md"
   ],
   "ledgers": [
     "docs/dependency-debt.md",

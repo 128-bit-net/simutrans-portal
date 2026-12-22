@@ -17,8 +17,8 @@ description: >-
 
 1. `npm run docs` を実行する。エラーがあればまず修正を提案する
    （機械検証を先にパスさせてから意味的監査に進む）。
-2. 意味的ドリフト検査: `tools/docs-policy.json` の `livingDocs` の各文書と、docs-lint が見ない
-   README（`git ls-files '*README.md'` のうち `docs/` とルート以外）について、
+2. 意味的ドリフト検査: `tools/docs-policy.json` の `livingDocs` の各文書
+   （コードのそばの README も含む）について、
    - 記載コマンドの実在（package.json / composer.json / `php artisan list` と突合）
    - 記載パス・クラス名の実在
    - 記述された挙動と実装のスポットチェック（乖離が疑われる箇所は該当実装を読んで確認）
