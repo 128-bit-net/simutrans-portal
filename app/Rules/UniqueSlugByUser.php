@@ -39,6 +39,13 @@ class UniqueSlugByUser implements ValidationRule
         // 検出できない（{@see \App\Traits\Slugable::normalizeSlug()}）。
         $normalizedSlug = Article::normalizeSlug((string) $value);
 
+        // 列の長さは変換後の値に効くので、入力の文字数（max:255）だけでは足りない
+        if (strlen($normalizedSlug) > 255) {
+            $fail('validation.slugTooLong')->translate();
+
+            return;
+        }
+
         if ($user->isAdmin()) {
             $this->passedForAdmin($normalizedSlug, $fail);
         } else {

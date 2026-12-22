@@ -6,6 +6,7 @@ namespace App\Repositories;
 
 use App\Models\Redirect;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 class RedirectRepository
 {
@@ -13,7 +14,9 @@ class RedirectRepository
 
     public function findOrFailByPath(string $path): Redirect
     {
-        return $this->model->from($path)->firstOrFail();
+        // 旧サイトの URL はクエリまで含めて登録されていることがあるので、先に完全一致で探す
+        return $this->model->from($path)->first()
+            ?? $this->model->from(Str::before($path, '?'))->firstOrFail();
     }
 
     /**

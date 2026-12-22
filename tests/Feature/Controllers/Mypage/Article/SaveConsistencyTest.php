@@ -108,7 +108,7 @@ class SaveConsistencyTest extends TestCase
 
         $this->store($this->user, ['slug' => 'deleted-slug'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['article.slug' => '削除済み']);
+            ->assertJsonValidationErrors(['article.slug' => '削除した記事']);
     }
 
     public function test_削除済みの他人の記事と同じ記事_ur_lは使える(): void
@@ -140,6 +140,38 @@ class SaveConsistencyTest extends TestCase
         $this->assertCount(1, $redirects);
         $this->assertStringEndsWith('/slug-a', $redirects[0]->from);
         $this->assertStringEndsWith('/slug-b', $redirects[0]->to);
+    }
+
+    public function test_元の_ur_lへのアクセスはクエリが付いていても転送し覚えさせない(): void
+    {
+        $article = $this->publishedArticle(['slug' => 'slug-a']);
+        $this->update($article, ['slug' => 'slug-b'], ['follow_redirect' => true])->assertOk();
+
+        $path = '/users/'.($this->user->nickname ?? $this->user->id);
+        $response = $this->get($path.'/slug-a?utm_source=x');
+
+        $response->assertMovedPermanently()->assertRedirect($path.'/slug-b');
+        $this->assertStringContainsString('no-cache', (string) $response->headers->get('Cache-Control'));
+    }
+
+    public function test_変換後に列の長さを超える記事_ur_lは検証で止まる(): void
+    {
+        // 日本語は 1 文字が 9 文字になる（28 文字で 252、29 文字で 261）
+        $this->store($this->user, ['slug' => str_repeat('あ', 28)])->assertOk();
+        $this->store($this->user, ['slug' => str_repeat('あ', 29)])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('article.slug');
+    }
+
+    public function test_転送の_ur_lが長すぎるときは保存せず理由を返す(): void
+    {
+        $article = $this->publishedArticle(['slug' => 'slug-a']);
+
+        $this->update($article, ['slug' => str_repeat('a', 255)], ['follow_redirect' => true])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['article.slug' => '記事URLが長すぎて']);
+
+        $this->assertSame('slug-a', $article->fresh()?->slug);
     }
 
     private function announceCategory(): Category

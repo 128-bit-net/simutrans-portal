@@ -21,7 +21,8 @@ class DoRedirectIfExists
         $redirect = $this->redirectRepository->findOrFailByPath($path);
         logger(sprintf('[DoRedirectIfExists]: %s -> %s', $redirect->from, $redirect->to));
 
-        return redirect($redirect->to, Response::HTTP_MOVED_PERMANENTLY);
+        // 記事 URL は元に戻せるので、ブラウザに転送を覚えさせない（覚えると戻したときに循環する）
+        return redirect($redirect->to, Response::HTTP_MOVED_PERMANENTLY, ['Cache-Control' => 'no-cache']);
     }
 
     private function getRelativePath(string $fullUrl): string
