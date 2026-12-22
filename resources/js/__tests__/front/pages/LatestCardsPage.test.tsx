@@ -115,7 +115,7 @@ describe("LatestCardsPage", () => {
   });
 
   it("どの区画で選んでも、ページに 1 つの選択の帯にまとまる", async () => {
-    window.sessionStorage.clear();
+    window.localStorage.clear();
     const card = (id: number) =>
       JSON.stringify([
         {
