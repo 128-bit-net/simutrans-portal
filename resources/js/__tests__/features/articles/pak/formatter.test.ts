@@ -4,7 +4,8 @@ import {
   formatBoolean,
   formatBuildPrice,
   formatClimates,
-  formatDate,
+  formatIntroDate,
+  formatRetireDate,
   formatGear,
   formatMaintenanceCost,
   formatProbability,
@@ -14,20 +15,32 @@ import {
 } from "@/features/articles/components/pak/formatter";
 
 describe("formatter", () => {
-  describe("formatDate", () => {
-    it("年月に変換できる", () => {
-      expect(formatDate(1990 * 12)).toBe("1990/01");
-      expect(formatDate(1990 * 12 + 5)).toBe("1990/06");
+  describe("formatIntroDate / formatRetireDate", () => {
+    it("year*12+month を YYYY/MM にする", () => {
+      expect(formatIntroDate(1990 * 12)).toBe("1990/01");
+      expect(formatRetireDate(1990 * 12 + 5)).toBe("1990/06");
     });
 
-    it("0 または undefined は空文字を返す", () => {
-      expect(formatDate(0)).toBe("");
-      expect(formatDate(undefined)).toBe("");
+    it("1900年より前の年月も出す", () => {
+      expect(formatIntroDate(1830 * 12)).toBe("1830/01");
     });
 
-    it("999912以上は空文字を返す（引退なし）", () => {
-      expect(formatDate(999912)).toBe("");
-      expect(formatDate(999999)).toBe("");
+    it.each([undefined, 0, 1, 12, 1900 * 12, 999912])(
+      "登場年月の指定なし (%s) は空にする",
+      (value) => {
+        expect(formatIntroDate(value)).toBe("");
+      }
+    );
+
+    it.each([undefined, 0, 2999 * 12, 2999 * 12 + 11, 65535, 999912])(
+      "引退年月の指定なし (%s) は空にする",
+      (value) => {
+        expect(formatRetireDate(value)).toBe("");
+      }
+    );
+
+    it("1900年1月は引退年月なら実在の値として出す", () => {
+      expect(formatRetireDate(1900 * 12)).toBe("1900/01");
     });
   });
 

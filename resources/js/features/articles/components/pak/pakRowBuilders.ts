@@ -27,7 +27,8 @@ import {
   formatBoolean,
   formatBuildPrice,
   formatClimates,
-  formatDate,
+  formatIntroDate,
+  formatRetireDate,
   formatEngineType,
   formatFreightType,
   formatGear,
@@ -122,8 +123,8 @@ function buildVehicleRows(data: VehicleData): TableRow[] {
     },
     { label: "先頭連結可能数", value: data.leader_count },
     { label: "付随連結可能数", value: data.trailer_count },
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 
@@ -147,8 +148,8 @@ function buildWayRows(data: WayData): TableRow[] {
           ? formatBoolean(Boolean(data.clip_below))
           : "",
     },
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 
@@ -179,8 +180,8 @@ function buildBridgeRows(data: BridgeData): TableRow[] {
       value:
         data.clip_below !== undefined ? formatBoolean(data.clip_below) : "",
     },
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 
@@ -206,8 +207,8 @@ function buildTunnelRows(data: TunnelData): TableRow[] {
           ? formatBoolean(data.broad_portals)
           : "",
     },
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 
@@ -228,8 +229,8 @@ function buildBuildingRows(data: BuildingData): TableRow[] {
           ? (["不可", "地下のみ", "地下/地上"][data.allow_underground] ?? "")
           : "",
     },
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 
@@ -251,8 +252,8 @@ function buildFactoryRows(data: FactoryData): TableRow[] {
     ...(data.field_groups || []).flatMap((group, groupIndex) =>
       buildFactoryFieldGroupRows(group, groupIndex)
     ),
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 
@@ -299,8 +300,8 @@ function buildGoodRows(data: GoodData): TableRow[] {
     },
     { label: "基本価格", value: formatGoodPrice(data.base_value, data.metric) },
     { label: "速度ボーナス基準", value: data.speed_bonus },
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 
@@ -314,8 +315,8 @@ function buildWayobjRows(data: wayobjData): TableRow[] {
     { label: "最高速度", value: formatSpeed(data.topspeed) },
     { label: "建設費", value: formatBuildPrice(data.price) },
     { label: "維持費", value: formatMaintenanceCost(data.maintenance) },
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 
@@ -327,8 +328,8 @@ function buildRoadsignRows(data: RoadsignData): TableRow[] {
     { label: "属性", value: formatSignalAttribute(data) },
     { label: "建設費", value: formatBuildPrice(data.price) },
     { label: "維持費", value: formatMaintenanceCost(data.maintenance) },
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 
@@ -338,8 +339,8 @@ function buildCrossingRows(data: CrossingData): TableRow[] {
     { label: "最高速度1", value: formatSpeed(data.topspeed1) },
     { label: "軌道タイプ2", value: formatWaytype(data.waytype2) },
     { label: "最高速度2", value: formatSpeed(data.topspeed2) },
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 
@@ -347,16 +348,16 @@ function buildCitycarRows(data: CitycarData): TableRow[] {
   return [
     { label: "出現確率（重み）", value: data.distribution_weight },
     { label: "最高速度", value: formatSpeed(data.topspeed) },
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 
 function buildPedestrianRows(data: PedestrianData): TableRow[] {
   return [
     { label: "出現確率（重み）", value: data.distribution_weight },
-    { label: "登場年月", value: formatDate(data.intro_date) },
-    { label: "引退年月", value: formatDate(data.retire_date) },
+    { label: "登場年月", value: formatIntroDate(data.intro_date) },
+    { label: "引退年月", value: formatRetireDate(data.retire_date) },
   ];
 }
 

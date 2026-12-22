@@ -7,19 +7,48 @@ import {
   WAYTYPE_TRANSLATIONS,
 } from "./pakConstants";
 
-/**
- * 日付フォーマット (year*12+month → YYYY/MM)
- */
-export function formatDate(value: number | undefined): string {
-  if (value === 0 || value === undefined || value >= 999912) {
-    return "";
-  }
+/** 登場年月を指定しないとき makeobj が入れる値 (1900年1月)。それより前の実在の年月もあるので、この値だけを除く */
+const DEFAULT_INTRO_DATE = 1900 * 12;
 
+/** 引退年月を指定しないとき makeobj が入れる値 (2999年1月)。古い形式の 65535 や 999912 もこれより大きい */
+const DEFAULT_RETIRE_DATE = 2999 * 12;
+
+/**
+ * 年月フォーマット (year*12+month → YYYY/MM)
+ */
+const formatYearMonth = (value: number): string => {
   const year = Math.floor(value / 12);
   const month = (value % 12) + 1;
 
   return `${year}/${month.toString().padStart(2, "0")}`;
-}
+};
+
+/**
+ * 登場年月。指定なし (0〜12 は年が無い値) なら空文字
+ */
+export const formatIntroDate = (value: number | undefined): string => {
+  if (
+    value === undefined ||
+    value <= 12 ||
+    value === DEFAULT_INTRO_DATE ||
+    value >= DEFAULT_RETIRE_DATE
+  ) {
+    return "";
+  }
+
+  return formatYearMonth(value);
+};
+
+/**
+ * 引退年月。指定なしなら空文字
+ */
+export const formatRetireDate = (value: number | undefined): string => {
+  if (value === undefined || value <= 12 || value >= DEFAULT_RETIRE_DATE) {
+    return "";
+  }
+
+  return formatYearMonth(value);
+};
 
 /**
  * Waytype番号を日本語名に変換
