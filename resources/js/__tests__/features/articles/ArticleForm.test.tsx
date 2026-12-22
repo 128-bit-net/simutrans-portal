@@ -234,7 +234,7 @@ describe("ArticleForm", () => {
     expect(screen.getByText("公開時のSNS通知")).toBeInTheDocument();
   });
 
-  it.each(["reservation", "private", "trash"] as const)(
+  it.each(["private", "trash"] as const)(
     "記事が %s の場合、SNS通知のチェックボックスが表示されない",
     (status) => {
       mockUseArticleEditor.mockImplementation((selector) => {
@@ -329,6 +329,24 @@ describe("ArticleForm", () => {
     await waitFor(() => {
       expect(mockUpdateShouldNotify).toHaveBeenCalledWith(true);
     });
+  });
+
+  it("予約の記事でも、公開時の通知の希望を選べる", () => {
+    mockUseArticleEditor.mockImplementation((selector) =>
+      selector({
+        article: createMockArticle("page", "reservation"),
+        shouldNotify: true,
+        updateShouldNotify: vi.fn(),
+        withoutUpdateModifiedAt: false,
+      })
+    );
+
+    render(<ArticleForm />);
+
+    expect(screen.getByRole("checkbox", { name: /通知する/ })).toBeChecked();
+    expect(
+      screen.getByText("予約日時に公開したときに通知します。")
+    ).toBeInTheDocument();
   });
 
   it("更新日時を変えないときSNS通知もOFFになる", async () => {

@@ -38,6 +38,10 @@ class StoreArticle
             'published_at' => ($this->decidePublishedAt)($storeArticleData->article->publishedAt, $articleStatus),
             'modified_at' => $this->now->toDateTimeString(),
         ];
+        if ($articleStatus === ArticleStatus::Reservation) {
+            $newData['notify_on_publish'] = $storeArticleData->shouldNotify;
+        }
+
         $article = $this->articleRepository->store($newData);
 
         ($this->syncRelatedModels)($article, $storeArticleData->article);

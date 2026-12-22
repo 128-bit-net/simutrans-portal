@@ -85,9 +85,12 @@ export const ArticleEdit = () => {
   const followRedirect = useArticleEditor((s) => s.followRedirect);
   const categories = useArticleEditor((s) => s.categories);
   const uploading = useArticleEditor((s) => s.uploadsInProgress > 0);
+  const savedShouldNotify = useArticleEditor(
+    (s) => s.initialArticle?.notify_on_publish ?? false
+  );
   const isDirty =
     useIsArticleUpdated() ||
-    shouldNotify ||
+    shouldNotify !== savedShouldNotify ||
     withoutUpdateModifiedAt ||
     followRedirect ||
     uploading;

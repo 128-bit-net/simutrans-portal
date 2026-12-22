@@ -7,10 +7,14 @@ namespace Tests\Feature\Console\Commands\Article;
 use App\Console\Commands\Article\PublishReservation;
 use App\Enums\ArticleStatus;
 use App\Models\Article;
+use App\Notifications\SendArticlePublished;
+use App\Notifications\SendArticleUpdated;
 use App\Repositories\ArticleRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Feature\TestCase;
 
 class PublishReservationTest extends TestCase
@@ -166,5 +170,41 @@ class PublishReservationTest extends TestCase
             'id' => $goodArticle->id,
             'status' => 'publish',
         ]);
+    }
+
+    #[TestWith([null, SendArticlePublished::class, 'sns_digest_published_at'])]
+    #[TestWith(['2023-01-01 00:00:00', SendArticleUpdated::class, 'sns_digest_updated_at'])]
+    public function test_通知を希望した予約記事は公開したときに1回だけ知らせる(?string $originalPublishedAt, string $notification, string $digestColumn): void
+    {
+        Notification::fake();
+        $article = Article::factory()->create([
+            'status' => 'reservation',
+            'published_at' => now()->subHour(),
+            'original_published_at' => $originalPublishedAt,
+            'notify_on_publish' => true,
+        ]);
+
+        $this->artisan('article:publish-reservation')->assertSuccessful();
+        $this->artisan('article:publish-reservation')->assertSuccessful();
+
+        Notification::assertSentToTimes($article, $notification, 1);
+        Notification::assertCount(1);
+        $article->refresh();
+        $this->assertNotNull($article->getAttribute($digestColumn));
+        $this->assertFalse($article->notify_on_publish);
+        $this->assertNull($article->original_published_at);
+    }
+
+    public function test_通知を希望しない予約記事は知らせない(): void
+    {
+        Notification::fake();
+        $article = Article::factory()->create(['status' => 'reservation', 'published_at' => now()->subHour()]);
+
+        $this->artisan('article:publish-reservation')->assertSuccessful();
+
+        Notification::assertNothingSent();
+        $article->refresh();
+        $this->assertTrue($article->is_publish);
+        $this->assertNull($article->sns_digest_published_at);
     }
 }

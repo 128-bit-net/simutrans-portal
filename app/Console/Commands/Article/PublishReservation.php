@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands\Article;
 
 use App\Enums\ArticleStatus;
+use App\Events\Article\ArticleUpdated;
 use App\Jobs\Article\JobUpdateRelated;
 use App\Models\Article;
 use App\Repositories\ArticleRepository;
@@ -51,7 +52,7 @@ class PublishReservation extends Command
         $errorCount = 0;
         foreach ($lazyCollection as $article) {
             try {
-                $published = DB::transaction(function () use ($article): bool {
+                $event = DB::transaction(function () use ($article): ?ArticleUpdated {
                     $current = Article::query()
                         ->whereKey($article->id)
                         ->where('status', ArticleStatus::Reservation)
@@ -59,12 +60,30 @@ class PublishReservation extends Command
                         ->lockForUpdate()
                         ->first();
 
-                    return $current?->update([
+                    if ($current === null) {
+                        return null;
+                    }
+
+                    $event = new ArticleUpdated($current, $current->notify_on_publish, is_null($current->original_published_at));
+                    $current->update([
                         'status' => ArticleStatus::Publish,
                         'modified_at' => $current->published_at,
-                    ]) ?? false;
+                        'original_published_at' => null,
+                        'notify_on_publish' => false,
+                    ]);
+
+                    return $event;
                 });
-                $changed = $changed || $published;
+
+                if ($event === null) {
+                    continue;
+                }
+
+                $changed = true;
+                // 予約したときに通知を希望した記事だけ、公開を確定した後に知らせる
+                if ($event->shouldNotify) {
+                    event($event);
+                }
             } catch (\Throwable $throwable) {
                 $errorCount++;
                 Log::error('Failed to publish reserved article', [

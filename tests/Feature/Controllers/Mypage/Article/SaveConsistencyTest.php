@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Tests\Feature\Controllers\Mypage\Article;
 
 use App\Enums\ArticleStatus;
+use App\Events\Article\ArticleUpdated;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\Redirect;
 use App\Models\User;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Feature\TestCase;
 
 /**
@@ -79,6 +82,60 @@ class SaveConsistencyTest extends TestCase
 
         $this->artisan('article:publish-reservation');
         $this->assertSame(ArticleStatus::Reservation, $article->fresh()?->status);
+    }
+
+    #[TestWith([ArticleStatus::Draft])]
+    #[TestWith([ArticleStatus::Private])]
+    #[TestWith([ArticleStatus::Publish])]
+    public function test_公開歴のある記事の予約をやめると元の公開日時に戻る(ArticleStatus $status): void
+    {
+        $publishedAt = now()->subYear()->startOfSecond();
+        $article = $this->publishedArticle(['published_at' => $publishedAt]);
+
+        // 予約の日時を選び直しても、控えた公開日時を上書きしない
+        $this->reserve($article)->assertOk();
+        $this->reserve($article)->assertOk();
+        $this->update($article, ['status' => $status->value])->assertOk();
+
+        $article->refresh();
+        $this->assertSame($publishedAt->toDateTimeString(), $article->published_at?->toDateTimeString());
+        $this->assertNull($article->original_published_at);
+    }
+
+    public function test_公開歴の無い記事の予約をやめると公開日時は空になる(): void
+    {
+        $article = $this->publishedArticle(['status' => ArticleStatus::Draft, 'published_at' => null]);
+
+        $this->reserve($article)->assertOk();
+        $this->update($article, ['status' => ArticleStatus::Draft->value])->assertOk();
+
+        $this->assertNull($article->fresh()?->published_at);
+    }
+
+    public function test_予約した記事をすぐ公開すると新規の公開として通知する(): void
+    {
+        Event::fake([ArticleUpdated::class]);
+        $article = $this->publishedArticle(['status' => ArticleStatus::Draft, 'published_at' => null]);
+
+        $this->reserve($article)->assertOk();
+        $this->update($article, [], ['should_notify' => true])->assertOk();
+
+        Event::assertDispatched(ArticleUpdated::class, fn (ArticleUpdated $event): bool => $event->article->is_publish && $event->shouldNotify && $event->notYetPublished);
+        $this->assertFalse($article->fresh()?->notify_on_publish);
+    }
+
+    public function test_予約の通知の希望を保存し編集画面に渡す(): void
+    {
+        $reserved = ['status' => ArticleStatus::Reservation->value, 'published_at' => now()->addDays(3)->format('Y-m-d\TH:i')];
+        $id = $this->actingAs($this->user)->postJson('/api/v2/articles', [
+            'article' => $this->payload($reserved), 'should_notify' => true,
+        ])->assertOk()->json('article_id');
+        $article = Article::findOrFail($id);
+        $this->assertTrue($article->notify_on_publish);
+        $this->get(route('mypage.articles.edit', $article))->assertOk()->assertSee('"notify_on_publish":true', false);
+
+        $this->update($article, $reserved, ['should_notify' => false])->assertOk();
+        $this->assertFalse($article->fresh()?->notify_on_publish);
     }
 
     public function test_公開歴のある記事を公開に戻しても公開日時は変わらない(): void
@@ -172,6 +229,14 @@ class SaveConsistencyTest extends TestCase
             ->assertJsonValidationErrors(['article.slug' => '記事URLが長すぎて']);
 
         $this->assertSame('slug-a', $article->fresh()?->slug);
+    }
+
+    private function reserve(Article $article): TestResponse
+    {
+        return $this->update($article, [
+            'status' => ArticleStatus::Reservation->value,
+            'published_at' => now()->addDays(3)->format('Y-m-d\TH:i'),
+        ]);
     }
 
     private function announceCategory(): Category
