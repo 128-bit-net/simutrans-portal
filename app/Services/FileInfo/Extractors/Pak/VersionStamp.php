@@ -21,11 +21,9 @@ final class VersionStamp
 
     public static function from(string $data, int $offset = 0): self
     {
-        $result = unpack('v', substr($data, $offset, 2));
-        if ($result === false) {
-            return new self(version: 0, firstUint16: 0, isVersioned: false);
-        }
-        $v = $result[1];
+        $reader = new BinaryReader($data);
+        $reader->seek($offset);
+        $v = $reader->readUint16LE();
         $isVersioned = ($v & 0x8000) !== 0;
 
         return new self(

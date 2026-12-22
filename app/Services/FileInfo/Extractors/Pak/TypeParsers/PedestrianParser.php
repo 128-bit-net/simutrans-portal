@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\FileInfo\Extractors\Pak\TypeParsers;
 
 use App\Exceptions\InvalidPakFileException;
+use App\Services\FileInfo\Extractors\Pak\BinaryReader;
 use App\Services\FileInfo\Extractors\Pak\Node;
 use App\Services\FileInfo\Extractors\Pak\VersionStamp;
 
@@ -78,16 +79,14 @@ class PedestrianParser implements TypeParserInterface
      */
     private function parseVersion1(string $data): array
     {
-        $unpacked = unpack(
-            'vversion/vdistribution_weight/vsteps_per_frame/voffset',
-            substr($data, 0, 8)
-        ) ?: [];
+        $reader = new BinaryReader($data);
+        $reader->skip(2); // version
 
         return [
-            'version' => $unpacked['version'] & 0x7FFF,
-            'distribution_weight' => $unpacked['distribution_weight'],
-            'steps_per_frame' => $unpacked['steps_per_frame'],
-            'offset' => $unpacked['offset'],
+            'version' => 1,
+            'distribution_weight' => $reader->readUint16LE(),
+            'steps_per_frame' => $reader->readUint16LE(),
+            'offset' => $reader->readUint16LE(),
         ];
     }
 
@@ -105,18 +104,16 @@ class PedestrianParser implements TypeParserInterface
      */
     private function parseVersion2(string $data): array
     {
-        $unpacked = unpack(
-            'vversion/vdistribution_weight/vsteps_per_frame/voffset/vintro_date/vretire_date',
-            substr($data, 0, 12)
-        ) ?: [];
+        $reader = new BinaryReader($data);
+        $reader->skip(2); // version
 
         return [
-            'version' => $unpacked['version'] & 0x7FFF,
-            'distribution_weight' => $unpacked['distribution_weight'],
-            'steps_per_frame' => $unpacked['steps_per_frame'],
-            'offset' => $unpacked['offset'],
-            'intro_date' => $unpacked['intro_date'],
-            'retire_date' => $unpacked['retire_date'],
+            'version' => 2,
+            'distribution_weight' => $reader->readUint16LE(),
+            'steps_per_frame' => $reader->readUint16LE(),
+            'offset' => $reader->readUint16LE(),
+            'intro_date' => $reader->readUint16LE(),
+            'retire_date' => $reader->readUint16LE(),
         ];
     }
 }
