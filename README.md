@@ -19,6 +19,17 @@ Boost更新は `php artisan boost:update --env=local --no-interaction`。config/
 一般的な LAMP 環境や docker コンテナなどをご用意ください。
 バックエンドは PHP (Laravel)、フロントエンドは React + TypeScript + Vite で作成しています（フロントエンドのルートは `resources/js/`）。
 
+### クラウドセッション・使い捨ての Ubuntu コンテナ
+
+画面の動作検証に使う環境（PHP・MySQL・Node.js・検証用データ・ビルド）を 1 コマンドで用意します。何度実行しても構いません。apt と MySQL の設定を書き換えるため、普段使いの PC では実行しないでください。
+
+```bash
+bash scripts/setup-cloud.sh        # 用意する
+bash scripts/setup-cloud.sh serve  # MySQL とアプリを起動する（http://127.0.0.1:8000）
+```
+
+ログイン用アカウントは [database/README.md](database/README.md) の VerificationSeeder を参照してください。
+
 ### Requirements
 
 - PHP:8.3~
