@@ -222,8 +222,8 @@ return [
 
     // 文言に出す値の表示名
     'values' => [
-        'article.status' => [
-            'reservation' => '予約',
+        'article' => [
+            'status' => ['reservation' => '予約'],
         ],
     ],
 ];
