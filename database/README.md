@@ -166,6 +166,20 @@ class ControllOptionsSeeder extends Seeder
 }
 ```
 
+### VerificationSeeder
+
+画面の動作検証用のダミーデータ（ユーザー・記事・添付ファイル・閲覧数・マイリスト）を投入します。
+**空の検証専用 DB にだけ**使えます（local / testing 環境以外や、ユーザーが登録済みの DB では止まります）。
+
+```bash
+php artisan migrate
+php artisan storage:link
+php artisan db:seed --class=VerificationSeeder
+```
+
+- ログイン用アカウントと共通パスワードは、投入後に表示されます（定義は `seeders/Verification/AccountSeeder.php`）
+- 表示が崩れやすい条件の記事は、タイトルが【検証】で始まります（`seeders/Verification/EdgeCaseSeeder.php`）
+
 ### シーダー実行
 
 ```bash
