@@ -7,6 +7,11 @@ namespace Tests\Feature\Providers;
 use App\Actions\Backup\DropboxUploadGateway;
 use App\Adapters\AutoRefreshingDropBoxTokenService;
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\ServerException;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
 use ReflectionProperty;
@@ -40,6 +45,41 @@ class DropboxServiceProviderTest extends TestCase
 
         $this->assertNull($guzzle->getConfig('timeout'));
         $this->assertNull($guzzle->getConfig('connect_timeout'));
+    }
+
+    public function test_the_upload_sync_disk_retries_a_temporary_failure_only_once(): void
+    {
+        $this->tokenService(expectedTimeouts: [20.0, 5.0]);
+        $guzzle = $this->guzzleOf(DropboxUploadGateway::DISK);
+        $responses = new MockHandler([new Response(429), new Response(200), new Response(503), new Response(503), new Response(200)]);
+        $handler = $guzzle->getConfig('handler');
+        $this->assertInstanceOf(HandlerStack::class, $handler);
+        $handler->setHandler($responses);
+
+        $this->assertSame(200, $guzzle->request('POST', 'https://example.com')->getStatusCode());
+
+        try {
+            $guzzle->request('POST', 'https://example.com');
+            $this->fail('2 回続けて失敗したら例外にする');
+        } catch (ServerException) {
+            // 2 回目の失敗で止まり、最後の応答は使われずに残る
+            $this->assertCount(1, $responses);
+        }
+    }
+
+    public function test_the_upload_sync_disk_does_not_retry_a_client_error(): void
+    {
+        $this->tokenService(expectedTimeouts: [20.0, 5.0]);
+        $guzzle = $this->guzzleOf(DropboxUploadGateway::DISK);
+        $responses = new MockHandler([new Response(409), new Response(200)]);
+        $guzzle->getConfig('handler')->setHandler($responses);
+
+        try {
+            $guzzle->request('POST', 'https://example.com');
+            $this->fail('再試行しない失敗は例外にする');
+        } catch (ClientException) {
+            $this->assertCount(1, $responses);
+        }
     }
 
     /**
