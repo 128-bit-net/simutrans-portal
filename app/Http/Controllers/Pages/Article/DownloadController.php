@@ -37,13 +37,16 @@ class DownloadController extends Controller
         }
     }
 
-    public function conversion(Article $article, ConversionAction $conversionAction): RedirectResponse
+    public function conversion(Request $request, Article $article, ConversionAction $conversionAction): RedirectResponse
     {
         if (Gate::denies('conversion', $article)) {
             abort(404);
         }
 
-        $conversionAction($article, Auth::user());
+        // download と同じく、HEAD では CV を数えない
+        if (! $request->isMethod('HEAD')) {
+            $conversionAction($article, Auth::user());
+        }
 
         if ($article->contents instanceof AddonIntroductionContent && $article->contents->link) {
             return redirect($article->contents->link, Response::HTTP_FOUND);

@@ -52,4 +52,16 @@ class DownloadControllerTest extends TestCase
         $this->get(route('articles.conversion', ['article' => $introduction]))
             ->assertNotFound()->assertSee($introduction->showUrl());
     }
+
+    public function test_入手先への_hea_d_は_cvを数えない(): void
+    {
+        $article = $this->createAddonIntroduction();
+        $url = '/articles/'.$article->id.'/conversion';
+
+        $this->call('HEAD', $url)->assertRedirect();
+        $this->assertDatabaseMissing('conversion_counts', ['article_id' => $article->id]);
+
+        $this->get($url)->assertRedirect();
+        $this->assertDatabaseHas('conversion_counts', ['article_id' => $article->id]);
+    }
 }

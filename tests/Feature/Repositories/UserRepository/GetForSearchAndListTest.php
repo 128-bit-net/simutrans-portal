@@ -42,4 +42,19 @@ class GetForSearchAndListTest extends TestCase
         $this->assertNotEmpty($results);
         $this->assertNotNull($results->first()->articles_count);
     }
+
+    public function test_削除済みの記事は数えない(): void
+    {
+        $user = User::factory()->create();
+        Article::factory()->for($user)->publish()->create();
+        Article::factory()->for($user)->publish()->create()->delete();
+        $onlyDeleted = User::factory()->create();
+        Article::factory()->for($onlyDeleted)->publish()->create()->delete();
+
+        $list = $this->userRepository->getForList();
+
+        $this->assertSame(1, (int) $list->firstWhere('id', $user->id)?->articles_count);
+        $this->assertFalse($list->contains('id', $onlyDeleted->id));
+        $this->assertFalse($this->userRepository->getForSearch()->contains('id', $onlyDeleted->id));
+    }
 }

@@ -88,4 +88,29 @@ class UpdateItemTest extends TestCase
         $this->assertSame($original, $item->fresh()->getRawOriginal());
         $this->assertDatabaseCount('mylist_items', 1);
     }
+
+    public function test_note_can_be_cleared_with_null(): void
+    {
+        $list = MyList::factory()->create();
+        $item = MyListItem::factory()->create(['list_id' => $list->id, 'note' => 'Old note', 'position' => 3]);
+
+        $this->actingAs($list->user)
+            ->patchJson("/api/v1/mylist/{$list->id}/items/{$item->id}", ['note' => null])
+            ->assertOk()
+            ->assertJsonPath('data.note', null);
+
+        $this->assertDatabaseHas('mylist_items', ['id' => $item->id, 'note' => null, 'position' => 3]);
+    }
+
+    public function test_omitted_note_is_kept(): void
+    {
+        $list = MyList::factory()->create();
+        $item = MyListItem::factory()->create(['list_id' => $list->id, 'note' => 'Old note', 'position' => 3]);
+
+        $this->actingAs($list->user)
+            ->patchJson("/api/v1/mylist/{$list->id}/items/{$item->id}", ['position' => 5])
+            ->assertOk();
+
+        $this->assertDatabaseHas('mylist_items', ['id' => $item->id, 'note' => 'Old note', 'position' => 5]);
+    }
 }

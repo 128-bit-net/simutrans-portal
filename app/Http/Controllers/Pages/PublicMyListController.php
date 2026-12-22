@@ -7,8 +7,8 @@ namespace App\Http\Controllers\Pages;
 use App\Actions\FrontMyList\PublicListAction;
 use App\Actions\FrontMyList\PublicShowAction;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\MyList\ListPublicMyListsRequest;
-use App\Http\Requests\MyList\ShowPublicMyListRequest;
+use App\Http\Requests\MyList\ListMyListItemsRequest;
+use App\Http\Requests\MyList\ListMyListsRequest;
 use App\Http\Resources\Mypage\MyListItem as MyListItemResource;
 use App\Http\Resources\Mypage\MyListShow as MyListShowResource;
 use App\Services\MyListService;
@@ -40,7 +40,7 @@ class PublicMyListController extends Controller
     /**
      * 公開リスト一覧を取得（認証不要）
      */
-    public function listPublic(ListPublicMyListsRequest $request): ResourceCollection
+    public function listPublic(ListMyListsRequest $request): ResourceCollection
     {
         $page = (int) $request->validated('page', 1);
         $perPage = (int) $request->validated('per_page', 20);
@@ -54,7 +54,7 @@ class PublicMyListController extends Controller
     /**
      * 公開リストを表示（認証不要）
      */
-    public function showPublic(ShowPublicMyListRequest $request, string $slug): ResourceCollection
+    public function showPublic(ListMyListItemsRequest $request, string $slug): ResourceCollection
     {
         $page = (int) $request->validated('page', 1);
         $perPage = (int) $request->validated('per_page', 20);

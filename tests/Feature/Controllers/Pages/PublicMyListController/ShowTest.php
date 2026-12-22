@@ -29,4 +29,15 @@ class ShowTest extends TestCase
 
         $testResponse->assertNotFound();
     }
+
+    public function test_list_of_withdrawn_user_is_hidden(): void
+    {
+        $list = MyList::factory()->public()->create();
+        $list->user->delete();
+
+        $this->get('/mylist/'.$list->slug)->assertNotFound();
+        $this->getJson('/api/v1/mylist/public/'.$list->slug)->assertNotFound();
+        $this->getJson('/api/v1/mylist/public')->assertOk()->assertJsonPath('data', []);
+        $this->assertStringNotContainsString($list->slug, (string) $this->get('/sitemap.xml')->getContent());
+    }
 }

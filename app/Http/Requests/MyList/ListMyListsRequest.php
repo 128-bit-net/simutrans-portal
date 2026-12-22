@@ -6,7 +6,7 @@ namespace App\Http\Requests\MyList;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class ListPublicMyListsRequest extends FormRequest
+class ListMyListsRequest extends FormRequest
 {
     public function authorize(): bool
     {

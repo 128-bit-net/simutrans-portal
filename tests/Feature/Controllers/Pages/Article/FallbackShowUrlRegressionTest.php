@@ -27,4 +27,12 @@ class FallbackShowUrlRegressionTest extends TestCase
         $testResponse->assertRedirect($article->showUrl());
         $this->assertStringNotContainsString('%25', $article->showUrl());
     }
+
+    public function test_公開していない記事は転送せず_404_にする(): void
+    {
+        $article = Article::factory()->draft()->create(['slug' => 'draft-slug']);
+
+        $this->get('/articles/'.$article->id)->assertNotFound();
+        $this->get('/articles/draft-slug')->assertNotFound();
+    }
 }

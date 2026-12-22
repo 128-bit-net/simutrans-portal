@@ -9,6 +9,7 @@ use App\Models\Article;
 use App\Models\MyList;
 use App\Models\Tag;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Spatie\Sitemap\Sitemap;
 use Spatie\Sitemap\Tags\Url;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,18 +37,18 @@ class SitemapController extends Controller
             ->add(Url::create('/social')->setPriority(0.5))
             ->add(Url::create('/support')->setPriority(0.5));
 
-        // 記事を1つ以上投稿しているユーザーすべて
-        User::has('articles')->latest()->take(1000)->get()->each(function (User $user) use ($sitemap) {
+        // 公開中の記事があるユーザーすべて
+        User::whereHas('articles', fn (Builder $builder) => $builder->where('status', ArticleStatus::Publish))->latest()->take(1000)->get()->each(function (User $user) use ($sitemap) {
             $sitemap->add(Url::create(route('users.show', $user->nickname ?? $user->id))->setPriority(0.7));
         });
 
-        // 記事に紐づいているタグすべて
-        Tag::has('articles')->latest()->take(1000)->get()->each(function (Tag $tag) use ($sitemap) {
-            $sitemap->add(Url::create(route('tags.show', $tag->name))->setPriority(0.6));
+        // 公開中の記事が付いているタグすべて
+        Tag::whereHas('articles', fn (Builder $builder) => $builder->where('status', ArticleStatus::Publish))->latest()->take(1000)->get()->each(function (Tag $tag) use ($sitemap) {
+            $sitemap->add(Url::create(route('tags.show', $tag))->setPriority(0.6));
         });
 
         // 公開マイリストすべて
-        MyList::where('is_public', true)->latest()->take(1000)->get()->each(function (MyList $myList) use ($sitemap) {
+        MyList::where('is_public', true)->has('user')->latest()->take(1000)->get()->each(function (MyList $myList) use ($sitemap) {
             $sitemap->add(Url::create(route('public-mylist.show', $myList->slug))->setPriority(0.7));
         });
 

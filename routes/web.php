@@ -121,8 +121,8 @@ Route::middleware(['auth:web'])->group(function (): void {
         Route::delete('/mypage/tokens/{tokenId}', [TokenController::class, 'destroy'])->name('mypage.tokens.destroy');
 
         Route::get('/mypage/tags', [MypageTagController::class, 'index'])->name('mypage.tags');
-        Route::post('/mypage/tags', [MypageTagController::class, 'store']);
-        Route::post('/mypage/tags/{tag}', [MypageTagController::class, 'update']);
+        Route::post('/mypage/tags', [MypageTagController::class, 'store'])->middleware('restrict:update_tag');
+        Route::post('/mypage/tags/{tag}', [MypageTagController::class, 'update'])->middleware('restrict:update_tag');
 
         Route::get('/mypage/attachments', [AttachmentController::class, 'index'])->name('mypage.attachments');
 
@@ -137,9 +137,9 @@ Route::middleware(['auth:web'])->group(function (): void {
 
         Route::get('/mypage/articles', [\App\Http\Controllers\Mypage\Article\IndexController::class, 'index'])->name('mypage.articles.index');
         Route::get('/mypage/articles/create', [CreateController::class, 'create'])->name('mypage.articles.create');
-        Route::post('/mypage/articles/create', [CreateController::class, 'store']);
+        Route::post('/mypage/articles/create', [CreateController::class, 'store'])->middleware('restrict:update_article');
         Route::get('/mypage/articles/edit/{article}', [EditController::class, 'edit'])->name('mypage.articles.edit');
-        Route::post('/mypage/articles/edit/{article}', [EditController::class, 'update']);
+        Route::post('/mypage/articles/edit/{article}', [EditController::class, 'update'])->middleware('restrict:update_article');
     });
 });
 

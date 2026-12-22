@@ -61,7 +61,6 @@ class MyListService
         // 新規作成時は常に slug を生成（URLの一貫性を保つ）
         /** @var MyList $list */
         $list = $this->listRepository->create($data);
-        $this->listRepository->update($list, []);
 
         return $list;
     }
@@ -150,19 +149,17 @@ class MyListService
     }
 
     /**
-     * アイテムを更新（メモと位置）
+     * アイテムを更新（メモと位置）。渡されなかった項目は変えない。メモは null で消せる
+     *
+     * @param  array{note?: string|null, position?: int|null}  $data
      */
-    public function updateItem(MyListItem $item, ?string $note = null, ?int $position = null): MyListItem
+    public function updateItem(MyListItem $item, array $data): MyListItem
     {
-        $data = [];
-        if ($note !== null) {
-            $data['note'] = $note;
-        }
-        if ($position !== null) {
-            $data['position'] = $position;
+        if (! isset($data['position'])) {
+            unset($data['position']);
         }
 
-        if (! empty($data)) {
+        if ($data !== []) {
             $this->itemRepository->update($item, $data);
             $item->refresh();
         }
