@@ -43,6 +43,14 @@ class StoreTest extends TestCase
         Queue::assertPushed(UpdateFileInfo::class);
     }
 
+    public function test_使えない形式では使える拡張子を日本語で伝える(): void
+    {
+        $this->actingAs($this->user)
+            ->postJson('/api/v2/attachments', ['file' => UploadedFile::fake()->create('photo.webp', 1, 'image/webp')])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.file.0', 'ファイルは、拡張子がpng, jpg, jpeg, jfif, ppm, zip, 7z, pak, tab, txt, pdfのものを指定してください。');
+    }
+
     public function test_画像をアップロードするとサムネイル生成ジョブがディスパッチされる(): void
     {
         $url = '/api/v2/attachments';

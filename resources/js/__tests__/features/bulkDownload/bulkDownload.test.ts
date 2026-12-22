@@ -5,6 +5,7 @@ import {
   fileNameFromDisposition,
   isLongWait,
   LONG_WAIT_SECONDS,
+  SAVE_INTERVAL_MS,
   parseRetryAfter,
   type BulkItem,
   type BulkProgress,
@@ -136,13 +137,32 @@ describe("downloadSequentially", () => {
       "/articles/11/download",
       "/articles/22/download",
     ]);
-    expect(t.sleep).toHaveBeenCalledTimes(3);
+    // 上限の待ち 3 回と、続けて保存する前の間隔 1 回
+    expect(t.sleep.mock.calls.map(([ms]) => ms)).toEqual([
+      1000,
+      1000,
+      1000,
+      SAVE_INTERVAL_MS,
+    ]);
     expect(
       t.progress
         .filter((p) => p.type === "waiting")
         .map((p) => (p.type === "waiting" ? p.seconds : 0))
     ).toEqual([3, 2, 1]);
     expect(result.succeeded.map((i) => i.id)).toEqual([11, 22]);
+  });
+
+  it("応答が速くても、保存と保存の間を空ける（ブラウザが続けての保存を捨てないように）", async () => {
+    const t = setup({
+      "/articles/11/download": [ok("a.zip")],
+      "/articles/22/download": [ok("b.zip")],
+    });
+    const savedAt: number[] = [];
+    t.saveBlob.mockImplementation(() => savedAt.push(t.clock.ms));
+
+    await downloadSequentially([postA, postB], t.options);
+
+    expect(savedAt[1] - savedAt[0]).toBeGreaterThanOrEqual(SAVE_INTERVAL_MS);
   });
 
   it("500 は取り直さずに失敗として次の件へ進む", async () => {

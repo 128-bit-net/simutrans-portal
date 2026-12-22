@@ -46,13 +46,18 @@ const saveSelection = (items: BulkItem[]): void => {
   }
 };
 
+export type SelectableArticle = Pick<
+  Article.Card,
+  "id" | "title" | "url" | "download_url" | "addon_page_url"
+>;
+
 /**
  * 選択対象になるのはアドオン投稿（download_url）とアドオン紹介（addon_page_url）だけ
  */
-export const isSelectable = (article: Article.Card): boolean =>
+export const isSelectable = (article: SelectableArticle): boolean =>
   Boolean(article.download_url || article.addon_page_url);
 
-export const toBulkItem = (article: Article.Card): BulkItem => ({
+export const toBulkItem = (article: SelectableArticle): BulkItem => ({
   id: article.id,
   title: article.title,
   url: article.url,
@@ -78,7 +83,7 @@ export const useBulkSelection = () => {
   );
 
   const toggle = useCallback(
-    (article: Article.Card) => {
+    (article: SelectableArticle) => {
       if (!isSelectable(article)) {
         return;
       }
@@ -91,7 +96,19 @@ export const useBulkSelection = () => {
     [items, update]
   );
 
+  /** まだ選んでいないものを、渡された順に後ろへ足す */
+  const addAll = useCallback(
+    (articles: SelectableArticle[]) =>
+      update([
+        ...items,
+        ...articles
+          .filter((article) => isSelectable(article) && !isSelected(article.id))
+          .map(toBulkItem),
+      ]),
+    [items, isSelected, update]
+  );
+
   const clear = useCallback(() => update([]), [update]);
 
-  return { items, isSelected, toggle, clear, replace: update };
+  return { items, isSelected, toggle, addAll, clear, replace: update };
 };

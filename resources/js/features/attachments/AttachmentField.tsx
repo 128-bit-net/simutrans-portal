@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { Upload, useUploadFile } from "@/components/form/Upload";
 import { ModalFull } from "@/components/ui/ModalFull";
 import TextError from "@/components/ui/TextError";
+import TextSub from "@/components/ui/TextSub";
 import { AttachmentEdit } from "./AttachmentEdit";
 import { displaySize } from "./attachmentUtil";
 
@@ -54,6 +55,15 @@ const acceptsType = (kind: Kind, type: string): boolean =>
  * サーバーが受け付ける拡張子（SafeAttachment::ALLOWED_EXTENSIONS）のうち、画像として保存されるもの（ImageFormat）だけ。
  */
 const IMAGE_EXTENSIONS: readonly string[] = ["png", "jpg", "jpeg", "jfif"];
+
+/**
+ * 欄に出す、使える形式の案内。
+ * ファイルの欄は、サーバーが受け付ける拡張子（SafeAttachment::ALLOWED_EXTENSIONS）のうち画像でないもの。
+ */
+const FORMAT_HINTS: Record<Kind, string> = {
+  file: "使える形式: zip・7z・pak・tab・txt・pdf",
+  image: `使える形式: ${IMAGE_EXTENSIONS.join("・")}`,
+};
 
 const extensionOf = (name: string): string => {
   const dot = name.lastIndexOf(".");
@@ -281,6 +291,7 @@ export const AttachmentField = ({
           )}
         </ModalFull>
       </div>
+      <TextSub>{FORMAT_HINTS[kind]}</TextSub>
     </div>
   );
 };
