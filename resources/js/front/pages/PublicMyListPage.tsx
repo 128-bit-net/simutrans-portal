@@ -1,8 +1,8 @@
-import axios from "axios";
 import { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
 import type { MyListItemShow } from "@/types/models";
 import { acquisitionTracking } from "@/lib/ga";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 
 /**
  * 公開マイリスト表示ページ
@@ -15,12 +15,12 @@ const PublicMyListPage = ({ mylistSlug }: { mylistSlug: string }) => {
   useEffect(() => {
     const fetchItems = async () => {
       try {
-        const { data } = await axios.get(`/api/v1/mylist/public/${mylistSlug}`);
-        if (Array.isArray(data.data)) {
-          setItems(data.data);
-        } else {
-          throw new Error("アイテムの取得に失敗しました");
-        }
+        setItems(
+          await fetchAllPages<MyListItemShow>(
+            `/api/v1/mylist/public/${mylistSlug}`,
+            "アイテムの取得に失敗しました"
+          )
+        );
       } catch (err) {
         setError(err instanceof Error ? err.message : "エラーが発生しました");
       } finally {
@@ -51,6 +51,7 @@ const PublicMyListPage = ({ mylistSlug }: { mylistSlug: string }) => {
         </div>
       ) : (
         <div className="space-y-4">
+          <p className="text-sm v2-text-sub">全 {items.length} 件</p>
           {items.map((item) => (
             <div key={item.id} className="v2-card v2-card-main">
               <div className="flex gap-4">

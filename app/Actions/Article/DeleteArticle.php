@@ -19,7 +19,7 @@ class DeleteArticle
     public function __invoke(Article $article): void
     {
         $this->snapshot->mutate(function () use ($article): void {
-            $this->snapshot->invalidate();
+            $this->snapshot->forget([$article->id]);
             $this->articleRepository->destroy($article);
         });
 

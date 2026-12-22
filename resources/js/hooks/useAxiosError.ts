@@ -26,29 +26,47 @@ type ValidationErrorState = {
 const isInTree = (errorKey: string, key: string) =>
   errorKey === key || errorKey.startsWith(key + ".");
 
-export const useAxiosError = create<ValidationErrorState>((set, get) => ({
-  errors: {},
-  message: null,
-  setError: ({ errors, message }) => set({ errors, message }),
-  setValidationErrorFrom: (error: unknown): boolean => {
-    if (isValidationError(error)) {
-      set({
-        errors: error.response.data.errors,
-        message: error.response.data.message,
-      });
-      return true;
-    }
-    return false;
-  },
-  clearError: () => set({ errors: {}, message: null }),
-  hasError: (key) => key in get().errors,
-  getError: (key) => get().errors[key]?.join("、") ?? null,
-  hasErrorTree: (key) =>
-    Object.keys(get().errors).some((k) => isInTree(k, key)),
+type ErrorReaders = Pick<
+  ValidationErrorState,
+  "hasError" | "getError" | "hasErrorTree" | "getErrorTree"
+>;
+
+/**
+ * エラーを読む関数を、エラーが変わるたびに作り直す。
+ * React Compiler は関数の参照が同じなら前回の呼び出し結果を使い回すため、
+ * 参照を固定したまま get() で読むと、エラーが変わっても表示に反映されない。
+ */
+const createReaders = (errors: Record<string, string[]>): ErrorReaders => ({
+  hasError: (key) => key in errors,
+  getError: (key) => errors[key]?.join("、") ?? null,
+  hasErrorTree: (key) => Object.keys(errors).some((k) => isInTree(k, key)),
   getErrorTree: (key) => {
-    const messages = Object.entries(get().errors)
+    const messages = Object.entries(errors)
       .filter(([k]) => isInTree(k, key))
       .flatMap(([, v]) => v);
     return messages.length ? [...new Set(messages)].join("、") : null;
   },
+});
+
+const createErrorState = (
+  errors: Record<string, string[]>,
+  message: string | null
+) => ({ errors, message, ...createReaders(errors) });
+
+export const useAxiosError = create<ValidationErrorState>((set) => ({
+  ...createErrorState({}, null),
+  setError: ({ errors, message }) => set(createErrorState(errors, message)),
+  setValidationErrorFrom: (error: unknown): boolean => {
+    if (isValidationError(error)) {
+      set(
+        createErrorState(
+          error.response.data.errors,
+          error.response.data.message
+        )
+      );
+      return true;
+    }
+    return false;
+  },
+  clearError: () => set(createErrorState({}, null)),
 }));

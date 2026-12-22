@@ -6,7 +6,7 @@ import Input from "@/components/ui/Input";
 import TextBadge from "@/components/ui/TextBadge";
 import { useApiCall } from "@/hooks/useApiCall";
 import { useMyLists } from "@/hooks/useMyLists";
-import type { MyListCreateRequest } from "@/types/models";
+import type { MyListCreateRequest, MyListShow } from "@/types/models";
 import { parseRetryAfter, sleepMs } from "@/features/bulkDownload/bulkDownload";
 
 interface AddToMyListButtonProps {
@@ -116,15 +116,19 @@ export const AddToMyListModal = ({
       title: newListTitle.trim(),
     };
 
-    const result = await call(() => axios.post("/api/v1/mylist", requestBody), {
-      successMessage: "マイリストを作成しました",
-      onSuccess: (response) => {
-        if (response.data && typeof response.data === "object") {
-          setLists([...lists, response.data]);
+    const result = await call(
+      () => axios.post<{ data: MyListShow }>("/api/v1/mylist", requestBody),
+      {
+        successMessage: "マイリストを作成しました",
+        onSuccess: (response) => {
+          const created = response.data.data;
+          setLists((current) => [...current, created]);
+          // 作ったリストへそのまま追加できるよう、選択済みにする
+          setSelectedListIds((current) => new Set(current).add(created.id));
           setNewListTitle("");
-        }
-      },
-    });
+        },
+      }
+    );
 
     setIsCreating(false);
 

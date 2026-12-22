@@ -144,11 +144,13 @@ class UpdateTest extends TestCase
         );
     }
 
-    public function test_hiding_a_published_article_invalidates_its_saved_card(): void
+    public function test_hiding_a_published_article_removes_only_its_saved_card(): void
     {
         $this->article->update(['status' => ArticleStatus::Publish]);
         $pak = Category::where('type', CategoryType::Pak)->where('slug', '64')->sole();
         $this->article->categories()->attach($pak);
+        $other = Article::factory()->addonIntroduction()->publish()->create();
+        $other->categories()->attach($pak);
         $this->artisan('article:refresh-public-snapshot')->assertSuccessful();
         $this->get(route('latest'))->assertOk()->assertSee($this->article->title);
 
@@ -160,7 +162,8 @@ class UpdateTest extends TestCase
             ]])->assertOk();
 
         $this->assertSame(ArticleStatus::Private, $this->article->fresh()->status);
-        $this->get(route('latest'))->assertOk()->assertDontSee($this->article->title);
+        $this->get(route('latest'))->assertOk()
+            ->assertDontSee($this->article->title)->assertSee($other->title);
     }
 
     public function test_外部リンクの種類を保存できる(): void

@@ -29,6 +29,7 @@ class RefreshPublicArticleSnapshot extends Command
 
                 $announces = $articles->getAnnounces()->load('user:id,nickname')->map(
                     fn (Article $article): array => [
+                        'id' => $article->id,
                         'title' => $article->title,
                         'url' => $article->showUrl(),
                         'date' => ($article->modified_at ?? $article->published_at)?->format('Y/m/d') ?? '',

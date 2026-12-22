@@ -54,7 +54,7 @@ class CloseArticle
 
             /** @var AddonIntroductionContent $contents */
             $contents = $current->contents;
-            $this->snapshot->invalidate();
+            $this->snapshot->forget([$current->id]);
             $this->articleRepository->update($current, ['status' => ArticleStatus::Private]);
             $this->historyRepository->clear($current);
             $item = ArticleClosureItem::create([

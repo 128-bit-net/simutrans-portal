@@ -33,7 +33,9 @@ class MyListRepository
                 'asc' => 'asc',
                 'desc' => 'desc',
                 default => throw new InvalidArgumentException('Order direction must be a SortDirection, "asc" or "desc".'),
-            });
+            })
+            // 並びの値が同じ行が、ページの境目で重複・欠落しないようにする
+            ->orderBy('id');
 
         /** @var Paginator<int, MyList> $result */
         $result = $query->simplePaginate($perPage, ['*'], 'page', $page);
@@ -62,7 +64,9 @@ class MyListRepository
                 'asc' => 'asc',
                 'desc' => 'desc',
                 default => throw new InvalidArgumentException('Order direction must be a SortDirection, "asc" or "desc".'),
-            });
+            })
+            // 並びの値が同じ行が、ページの境目で重複・欠落しないようにする
+            ->orderBy('id');
 
         /** @var Paginator<int, MyList> $result */
         $result = $query->simplePaginate($perPage, ['*'], 'page', $page);

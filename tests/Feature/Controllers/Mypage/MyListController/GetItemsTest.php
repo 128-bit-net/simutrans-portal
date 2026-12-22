@@ -54,6 +54,27 @@ class GetItemsTest extends TestCase
         $this->assertEquals($item1->id, $items[2]['id']);
     }
 
+    public function test_deleted_and_withdrawn_articles_are_returned_as_private_so_the_list_stays_usable(): void
+    {
+        $user = User::factory()->create();
+        /** @var MyList $list */
+        $list = MyList::factory()->create(['user_id' => $user->id]);
+        $deleted = $this->createAddonIntroduction();
+        $withdrawn = $this->createAddonIntroduction();
+        $available = $this->createAddonIntroduction();
+        foreach ([$deleted, $withdrawn, $available] as $index => $article) {
+            MyListItem::factory()->create(['list_id' => $list->id, 'article_id' => $article->id, 'position' => $index + 1]);
+        }
+        $deleted->delete();
+        $withdrawn->user->delete();
+
+        $this->actingAs($user)->getJson("/api/v1/mylist/{$list->id}/items")
+            ->assertOk()
+            ->assertJsonPath('data.0.article', ['id' => $deleted->id, 'title' => '非公開記事'])
+            ->assertJsonPath('data.1.article', ['id' => $withdrawn->id, 'title' => '非公開記事'])
+            ->assertJsonPath('data.2.article.title', $available->title);
+    }
+
     public function test_returns_401_when_unauthenticated(): void
     {
         /** @var MyList $list */

@@ -1,8 +1,8 @@
-import axios from "axios";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect } from "react";
 import { AppWrapper } from "../../components/AppWrapper";
 import { extractErrorMessage } from "@/lib/errorHandler";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import { MyListItemsTable } from "../../features/mylist/MyListItemsTable";
 import type { MyListItemShow } from "@/types/models";
 
@@ -25,12 +25,12 @@ if (app) {
         setIsLoading(true);
         setError(null);
 
-        const { data } = await axios.get(`/api/v1/mylist/${listId}/items`);
-        if (Array.isArray(data.data)) {
-          setItems(data.data);
-        } else {
-          throw new Error("アイテムの取得に失敗しました");
-        }
+        setItems(
+          await fetchAllPages<MyListItemShow>(
+            `/api/v1/mylist/${listId}/items`,
+            "アイテムの取得に失敗しました"
+          )
+        );
       } catch (err) {
         setError(extractErrorMessage(err));
       } finally {
@@ -63,11 +63,16 @@ if (app) {
             </div>
           </div>
         ) : (
-          <MyListItemsTable
-            items={items}
-            listId={listId}
-            onUpdate={handleUpdate}
-          />
+          <>
+            {items.length > 0 && (
+              <p className="text-sm v2-text-sub mb-4">全 {items.length} 件</p>
+            )}
+            <MyListItemsTable
+              items={items}
+              listId={listId}
+              onUpdate={handleUpdate}
+            />
+          </>
         )}
       </>
     );

@@ -160,6 +160,42 @@ describe("AddToMyListButton コンポーネント", () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
+  it("新しく作ったリストが名前付き・選択済みで並び、そのまま追加できる", async () => {
+    vi.spyOn(axios, "get").mockResolvedValue({ data: { data: [] } });
+    const post = vi.spyOn(axios, "post").mockResolvedValue({
+      data: {
+        data: { id: 9, title: "新リスト", note: null, is_public: false },
+      },
+    });
+    const onSuccess = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <AddToMyListModal
+          articleIds={[11]}
+          onClose={() => {}}
+          onSuccess={onSuccess}
+        />
+      </ToastProvider>
+    );
+
+    await user.type(
+      await screen.findByPlaceholderText("リストのタイトル"),
+      "新リスト"
+    );
+    await user.click(screen.getByRole("button", { name: "作成" }));
+
+    expect(
+      await screen.findByRole("checkbox", { name: "新リスト" })
+    ).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "追加" }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenLastCalledWith("/api/v1/mylist/9/items", {
+      article_id: 11,
+    });
+  });
+
   it("キャンセルボタンでモーダルが閉じる", async () => {
     const user = userEvent.setup();
     render(
