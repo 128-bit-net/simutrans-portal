@@ -24,7 +24,7 @@ Laravel Boost の生成先も config/boost.php でこのファイルと .agents/
 - 既定のブランチは `master`。`master` から切り、PR も `master` へ出す。コミットメッセージは `<type>: <subject>`（feat/fix/docs/style/refactor/test/chore）。
 - **タグの push は本番への配備になる**。名前を問わず、CI の後に `.github/workflows/main.yml` の `deploy` が走り、`migrate --force` も実行する。ユーザーの指示なしにタグを作らない・push しない。
 - マイグレーションを含む版は、配備の前に戻し方を決める（旧タグに戻してからでは `migrate:rollback` で戻せない）。
-- 本番は `APP_DEBUG=false` を保つ。本番で `cache:clear` を実行しない（[app/Console/README.md](app/Console/README.md)）。
+- 本番は `APP_DEBUG=false` を保つ。本番で `cache:clear` と、`--except=cache` を付けない `optimize:clear`（中で `cache:clear` も走る）を実行しない（[app/Console/README.md](app/Console/README.md)）。
 - `migrate:fresh` は全テーブルを消す。手元の検証用 DB だけで使い、先に `php artisan config:show` で `database.connections.mysql.host` と `database.connections.mysql.database` を確かめる。
 
 ## Repository層の設計方針
