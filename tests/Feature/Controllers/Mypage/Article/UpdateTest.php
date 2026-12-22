@@ -25,7 +25,7 @@ class UpdateTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->article = Article::factory()->addonIntroduction()->create();
+        $this->article = Article::factory()->addonIntroduction()->publish()->create();
     }
 
     public function test_未ログイン(): void
