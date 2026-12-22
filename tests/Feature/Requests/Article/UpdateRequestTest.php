@@ -9,6 +9,8 @@ use App\Http\Requests\Article\UpdateRequest;
 use App\Models\Article;
 use App\Models\User;
 use Closure;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Validator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\TestCase;
 
@@ -47,7 +49,7 @@ class UpdateRequestTest extends TestCase
         ]];
 
         $this->actingAs($this->user);
-        $messageBag = $this->makeValidator(UpdateRequest::class, $data)->errors();
+        $messageBag = $this->makeUpdateValidator($article, $data)->errors();
         $this->assertArrayHasKey($expectedErrorField, $messageBag->toArray());
     }
 
@@ -94,7 +96,7 @@ class UpdateRequestTest extends TestCase
         ]];
 
         $this->actingAs($this->user);
-        $messageBag = $this->makeValidator(UpdateRequest::class, $data)->errors();
+        $messageBag = $this->makeUpdateValidator($article, $data)->errors();
         $this->assertArrayHasKey('article.contents.file', $messageBag->toArray());
     }
 
@@ -105,7 +107,7 @@ class UpdateRequestTest extends TestCase
         $data = $this->validAddonIntroductionData($article, ['title' => $article->title]);
 
         $this->actingAs($this->user);
-        $messageBag = $this->makeValidator(UpdateRequest::class, $data)->errors();
+        $messageBag = $this->makeUpdateValidator($article, $data)->errors();
         $this->assertArrayNotHasKey('article.title', $messageBag->toArray());
     }
 
@@ -117,7 +119,7 @@ class UpdateRequestTest extends TestCase
         $data = $this->validAddonIntroductionData($article, ['title' => $other->title]);
 
         $this->actingAs($this->user);
-        $messageBag = $this->makeValidator(UpdateRequest::class, $data)->errors();
+        $messageBag = $this->makeUpdateValidator($article, $data)->errors();
         $this->assertArrayHasKey('article.title', $messageBag->toArray());
     }
 
@@ -129,7 +131,7 @@ class UpdateRequestTest extends TestCase
         unset($data['article']['post_type']);
 
         $this->actingAs($this->user);
-        $validator = $this->makeValidator(UpdateRequest::class, $data);
+        $validator = $this->makeUpdateValidator($article, $data);
         $this->assertTrue($validator->passes(), $validator->errors()->toJson());
     }
 
@@ -141,7 +143,7 @@ class UpdateRequestTest extends TestCase
         $data = $this->validAddonIntroductionData($article, [], [$field => 'not_boolean']);
 
         $this->actingAs($this->user);
-        $messageBag = $this->makeValidator(UpdateRequest::class, $data)->errors();
+        $messageBag = $this->makeUpdateValidator($article, $data)->errors();
         $this->assertArrayHasKey($field, $messageBag->toArray());
     }
 
@@ -159,7 +161,7 @@ class UpdateRequestTest extends TestCase
         $data = $this->validAddonIntroductionData($article, [], [$field => true]);
 
         $this->actingAs($this->user);
-        $messageBag = $this->makeValidator(UpdateRequest::class, $data)->errors();
+        $messageBag = $this->makeUpdateValidator($article, $data)->errors();
         $this->assertArrayNotHasKey($field, $messageBag->toArray());
     }
 
@@ -193,5 +195,20 @@ class UpdateRequestTest extends TestCase
                 'articles' => [],
             ], $articleOverrides),
         ], $topLevelOverrides);
+    }
+
+    /**
+     * 重複の除外に使う記事はルートから取るので、ルートに記事を結び付けて検証する
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function makeUpdateValidator(Article $article, array $data): \Illuminate\Contracts\Validation\Validator
+    {
+        $request = new UpdateRequest($data);
+        $route = (new Route('POST', 'articles/{article}', []))->bind($request);
+        $route->setParameter('article', $article);
+        $request->setRouteResolver(fn (): Route => $route);
+
+        return Validator::make($data, $request->rules());
     }
 }
