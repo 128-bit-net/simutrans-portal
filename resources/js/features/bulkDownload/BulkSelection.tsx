@@ -173,7 +173,7 @@ export const BulkSelection = ({
   className = "flex flex-col gap-4",
   download = downloadSequentially,
 }: Props) => {
-  const { items, isSelected, toggle, addAll, remove, clear, latest } =
+  const { items, isSelected, toggle, addAll, remove, clear, latest, sync } =
     useBulkSelection();
   const [progress, setProgress] = useState<BulkProgress | null>(null);
   const [isRunning, setIsRunning] = useState(false);
@@ -189,11 +189,16 @@ export const BulkSelection = ({
   const selectable = (selectAllTargets ?? []).filter(isSelectable);
 
   const run = async () => {
+    const targets = latest();
+    if (!targets.some((item) => item.download_url)) {
+      // 期限切れや別のタブでの解除が、まだ画面に出ていなかった。0 件の結果は出さず、表示だけを合わせる
+      sync();
+      return;
+    }
     cancelRef.current = false;
     setIsRunning(true);
     setFinished(null);
 
-    const targets = latest();
     const result = await download(targets, {
       onProgress: (next) => setProgress((prev) => nextProgress(prev, next)),
       isCancelled: () => cancelRef.current,

@@ -239,6 +239,20 @@ describe("ダウンロード中の別のタブとの関係", () => {
     ).toBeInTheDocument();
   });
 
+  it("画面に出ている選択が期限切れなら、0 件の結果を出さずに表示を合わせる", async () => {
+    const user = userEvent.setup();
+    const { download } = pendingDownload();
+    store([train]);
+    renderTab(download);
+    store([train], Date.now() - SELECTION_TTL_MS - 1);
+
+    await user.click(startButton());
+
+    expect(download).not.toHaveBeenCalled();
+    expect(screen.queryByText(/件をダウンロードしました/)).toBeNull();
+    expect(screen.queryByText(/件を選択中/)).toBeNull();
+  });
+
   it("1 件保存するごとに選択から外し、途中でタブを閉じても取り直さない", async () => {
     const user = userEvent.setup();
     const { download } = pendingDownload();

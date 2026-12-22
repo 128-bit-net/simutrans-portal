@@ -99,8 +99,10 @@ export const useBulkSelection = () => {
     [latest]
   );
 
+  /** 表示を最新の選択に合わせる */
+  const sync = useCallback(() => setItems(latest()), [latest]);
+
   useEffect(() => {
-    const sync = () => setItems(latest());
     const onStorage = (event: StorageEvent) => {
       // key が null なのは、保存領域がまるごと消されたとき
       if (event.key === SELECTION_STORAGE_KEY || event.key === null) {
@@ -121,7 +123,7 @@ export const useBulkSelection = () => {
       window.removeEventListener("pageshow", onVisible);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [latest]);
+  }, [sync]);
 
   const selectedIds = useMemo(
     () => new Set(items.map((item) => item.id)),
@@ -163,5 +165,5 @@ export const useBulkSelection = () => {
 
   const clear = useCallback(() => update(() => []), [update]);
 
-  return { items, isSelected, toggle, addAll, remove, clear, latest };
+  return { items, isSelected, toggle, addAll, remove, clear, latest, sync };
 };
