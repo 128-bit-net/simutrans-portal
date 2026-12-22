@@ -6,6 +6,7 @@ namespace App\Services\FileInfo\Extractors\Pak\TypeParsers;
 
 use App\Enums\SimutransClimate;
 use App\Exceptions\InvalidPakFileException;
+use App\Services\FileInfo\Extractors\Pak\BinaryReader;
 use App\Services\FileInfo\Extractors\Pak\Node;
 use App\Services\FileInfo\Extractors\Pak\VersionStamp;
 
@@ -100,15 +101,14 @@ class TreeParser implements TypeParserInterface
      */
     private function parseVersion1(string $data): array
     {
-        $unpacked = unpack(
-            'vversion/Choehenlage/Cdistribution_weight',
-            substr($data, 0, 4)
-        ) ?: [];
+        $reader = new BinaryReader($data);
+        $reader->skip(2); // version
+        $reader->readUint8(); // hoehenlage
 
         return [
-            'version' => $unpacked['version'] & 0x7FFF,
+            'version' => 1,
             'allowed_climates' => self::ALL_BUT_ARCTIC_CLIMATE,
-            'distribution_weight' => $unpacked['distribution_weight'],
+            'distribution_weight' => $reader->readUint8(),
             'number_of_seasons' => 0,
         ];
     }
@@ -125,16 +125,14 @@ class TreeParser implements TypeParserInterface
      */
     private function parseVersion2(string $data): array
     {
-        $unpacked = unpack(
-            'vversion/vallowed_climates/Cdistribution_weight/Cnumber_of_seasons',
-            substr($data, 0, 6)
-        ) ?: [];
+        $reader = new BinaryReader($data);
+        $reader->skip(2); // version
 
         return [
-            'version' => $unpacked['version'] & 0x7FFF,
-            'allowed_climates' => $unpacked['allowed_climates'],
-            'distribution_weight' => $unpacked['distribution_weight'],
-            'number_of_seasons' => $unpacked['number_of_seasons'],
+            'version' => 2,
+            'allowed_climates' => $reader->readUint16LE(),
+            'distribution_weight' => $reader->readUint8(),
+            'number_of_seasons' => $reader->readUint8(),
         ];
     }
 

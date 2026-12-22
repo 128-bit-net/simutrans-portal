@@ -7,6 +7,7 @@ namespace Tests\Unit\Services\FileInfo\Extractors\Pak\TypeParsers;
 use App\Exceptions\InvalidPakFileException;
 use App\Services\FileInfo\Extractors\Pak\Node;
 use App\Services\FileInfo\Extractors\Pak\TypeParsers\FactoryParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Unit\Services\FileInfo\Extractors\Pak\MakesTestNodes;
 use Tests\Unit\TestCase;
 
@@ -53,6 +54,38 @@ class FactoryParserTest extends TestCase
      * mail_demand の直後・sound_interval の手前に追加する
      * (factory_reader.cc: version==6)。
      */
+    /**
+     * @param  array<string, int>  $expected
+     */
+    #[DataProvider('dataVersion1To5')]
+    public function test_version1から5の項目を読む(int $version, string $payload, array $expected): void
+    {
+        $result = (new FactoryParser)->parse($this->makeVersionedNode(Node::OBJ_FACTORY, $version, $payload));
+
+        unset($result['input'], $result['output'], $result['field_groups'], $result['smoke']);
+        $this->assertSame(['version' => $version] + $expected, $result);
+    }
+
+    public static function dataVersion1To5(): \Generator
+    {
+        $head = ['placement' => 1, 'productivity' => 20, 'range' => 3, 'distribution_weight' => 4];
+        $v1 = $head + ['color' => 5, 'supplier_count' => 6, 'product_count' => 7, 'pax_level' => 8, 'fields' => 0];
+        $v2 = $head + ['color' => 5, 'fields' => 9, 'supplier_count' => 6, 'product_count' => 7, 'pax_level' => 8];
+        $common = pack('v4C2v3', 1, 20, 3, 4, 5, 9, 6, 7, 8);
+        $expansion = ['expand_probability' => 0, 'expand_minimum' => 11, 'expand_range' => 12, 'expand_times' => 13];
+        $boost = ['electric_boost' => 21, 'pax_boost' => 22, 'mail_boost' => 23, 'electric_demand' => 24, 'pax_demand' => 25, 'mail_demand' => 26];
+        $sound = ['sound_interval' => 70000, 'sound_id' => -2];
+        $toBoost = $common.pack('v4', 0, 11, 12, 13).pack('v6', 21, 22, 23, 24, 25, 26);
+
+        yield 'v1' => [1, pack('v8', 1, 20, 3, 4, 0x105, 6, 7, 8), $v1];
+        yield 'v2' => [2, $common.pack('v4', 0, 11, 12, 13), $v2 + $expansion];
+        yield 'v2 で拡張部が無い' => [2, $common, $v2];
+        yield 'v3' => [3, $toBoost, $v2 + $expansion + $boost];
+        yield 'v3 で需要の部分が足りない' => [3, $common.pack('v5', 0, 11, 12, 13, 21), $v2 + $expansion];
+        yield 'v4' => [4, $toBoost.pack('Vc', 70000, -2), $v2 + $expansion + $boost + $sound];
+        yield 'v5' => [5, $toBoost.pack('Vc2', 70000, -2, 4).str_repeat("\xFF", 32).pack('v2', 31, 32), $v2 + $expansion + $boost + $sound + ['smokerotations' => 4, 'smokeuplift' => 31, 'smokelifetime' => 32]];
+    }
+
     public function test_version6_reads_electricity_producer_and_smoke_fields(): void
     {
         $payload = pack('v', 1);      // placement
