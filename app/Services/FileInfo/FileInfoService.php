@@ -37,7 +37,7 @@ class FileInfoService
                 throw new Exception('failed file read');
             }
 
-            $data = $this->handleExtractors($filename, $text, []);
+            $data = $this->sanitizeForJson($this->handleExtractors($filename, $text, []));
 
             return $this->fileInfoRepository->updateOrCreate(['attachment_id' => $attachment->id], ['data' => $data]);
         } catch (InvalidEncodingException) {
