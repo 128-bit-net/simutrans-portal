@@ -1,6 +1,6 @@
-import axios from "axios";
 import { useState, useEffect, useCallback } from "react";
 import { extractErrorMessage } from "@/lib/errorHandler";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import type { MyListShow } from "@/types/models";
 
 /**
@@ -16,12 +16,12 @@ export const useMyLists = () => {
     try {
       setIsLoading(true);
       setError(null);
-      const { data } = await axios.get("/api/v1/mylist");
-      if (Array.isArray(data.data)) {
-        setLists(data.data);
-      } else {
-        throw new Error("リストの取得に失敗しました");
-      }
+      setLists(
+        await fetchAllPages<MyListShow>(
+          "/api/v1/mylist",
+          "リストの取得に失敗しました"
+        )
+      );
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {

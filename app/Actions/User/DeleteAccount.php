@@ -19,7 +19,7 @@ class DeleteAccount
     public function __invoke(User $user): void
     {
         $this->snapshot->mutate(function () use ($user): void {
-            $this->snapshot->invalidate();
+            $this->snapshot->forget(array_values($user->articles()->pluck('id')->all()));
             $user->tokens()->delete();
             $this->userRepository->destroy($user);
         });

@@ -31,3 +31,26 @@ describe("useAxiosError のツリー検索", () => {
     expect(getErrorTree("article.contents")).toBeNull();
   });
 });
+
+describe("useAxiosError の読み取り関数", () => {
+  // React Compiler は参照が同じ関数の呼び出し結果を使い回す。
+  // Vitest では Compiler を使わないため、参照が変わることを直接確かめる
+  it("エラーが変わると参照も変わり、新しい内容を返す", () => {
+    const { setError, clearError } = useAxiosError.getState();
+    clearError();
+    const before = useAxiosError.getState();
+    expect(before.getError("user.name")).toBeNull();
+
+    setError({ errors: { "user.name": ["必須です。"] }, message: null });
+
+    const after = useAxiosError.getState();
+    expect(after.getError).not.toBe(before.getError);
+    expect(after.hasError).not.toBe(before.hasError);
+    expect(after.getErrorTree).not.toBe(before.getErrorTree);
+    expect(after.hasErrorTree).not.toBe(before.hasErrorTree);
+    expect(after.getError("user.name")).toBe("必須です。");
+
+    clearError();
+    expect(useAxiosError.getState().getError("user.name")).toBeNull();
+  });
+});

@@ -50,7 +50,9 @@ export const AddonPostFile = () => {
         confirm("以下の内容を説明欄に追記します。\n" + description)
       ) {
         updateContents<ArticleContent.AddonPost>(
-          (draft) => (draft.description += description)
+          // 未入力の説明は null のことがある
+          (draft) =>
+            (draft.description = (draft.description ?? "") + description)
         );
       }
     }

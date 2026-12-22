@@ -126,13 +126,50 @@ class PublicArticleSnapshot
         });
     }
 
-    public function invalidate(): void
+    /**
+     * 公開をやめる記事だけを新着・お知らせから除く。ほかの記事の表示は残す
+     *
+     * revision を変えるので、同時に生成していた古い結果は破棄される。
+     * ID の無いお知らせ（旧形式）は対象か判別できないため除く。件数は次回の生成まで変えない
+     *
+     * @param  list<int>  $articleIds
+     */
+    public function forget(array $articleIds): void
     {
         if (! $this->mutating) {
-            throw new RuntimeException('Snapshot invalidation requires the mutation lock.');
+            throw new RuntimeException('Snapshot removal requires the mutation lock.');
         }
 
-        $this->replace(['revision' => (string) Str::uuid()]);
+        $snapshot = $this->envelope();
+        $latest = $snapshot['latest'] ?? null;
+        $announces = $snapshot['announces'] ?? null;
+
+        if (is_array($latest)) {
+            $snapshot['latest'] = array_map(
+                fn (mixed $cards): mixed => is_array($cards) ? $this->withoutArticles($cards, $articleIds) : $cards,
+                $latest,
+            );
+        }
+        if (is_array($announces)) {
+            $snapshot['announces'] = $this->withoutArticles($announces, $articleIds);
+        }
+
+        $this->replace([...$snapshot, 'revision' => (string) Str::uuid()]);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $cards
+     * @param  list<int>  $articleIds
+     * @return list<mixed>
+     */
+    private function withoutArticles(array $cards, array $articleIds): array
+    {
+        return array_values(array_filter(
+            $cards,
+            fn (mixed $card): bool => is_array($card)
+                && is_int($card['id'] ?? null)
+                && ! in_array($card['id'], $articleIds, true),
+        ));
     }
 
     /**

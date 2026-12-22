@@ -66,7 +66,7 @@ class EditController extends Controller
             abort_if($updateRequest->string('article.post_type')->toString() !== $article->post_type->value, 409, '記事タイプが変更されています。画面を再読み込みしてください。');
 
             if ($article->is_publish && $updateArticleData->article->status !== ArticleStatus::Publish->value) {
-                $snapshot->invalidate();
+                $snapshot->forget([$article->id]);
             }
 
             return $updateArticle($article, $updateArticleData);

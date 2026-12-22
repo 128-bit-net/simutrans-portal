@@ -49,6 +49,30 @@ class MyListSortDirectionTest extends TestCase
     }
 
     #[DataProvider('sortingMethods')]
+    public function test_rows_with_the_same_sort_value_are_neither_repeated_nor_missing_across_pages(string $method): void
+    {
+        $user = User::factory()->create();
+        $lists = MyList::factory()->count(5)->create(['user_id' => $user->id, 'is_public' => true, 'updated_at' => now()]);
+        $list = $lists->first();
+        $isItems = str_contains($method, 'ForList');
+        $items = $isItems ? MyListItem::factory()->count(5)->create(['list_id' => $list->id, 'position' => 1, 'updated_at' => now()]) : null;
+        $repository = $isItems ? app(MyListItemRepository::class) : app(MyListRepository::class);
+        $arguments = match ($method) {
+            'paginateForUser' => [$user],
+            'paginatePublic' => [],
+            default => [$list],
+        };
+
+        $ids = [];
+        foreach ([1, 2, 3] as $page) {
+            $result = $repository->$method(...[...$arguments, $page, 2, $isItems ? 'position' : 'updated_at', 'desc']);
+            $ids = [...$ids, ...collect($result->items())->pluck('id')->all()];
+        }
+
+        $this->assertSame(($items ?? $lists)->pluck('id')->sort()->values()->all(), $ids);
+    }
+
+    #[DataProvider('sortingMethods')]
     public function test_sorting_rejects_invalid_direction(string $method): void
     {
         $repository = str_contains($method, 'ForList') ? app(MyListItemRepository::class) : app(MyListRepository::class);
