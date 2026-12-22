@@ -29,7 +29,7 @@ class LoginHistoryFactory extends Factory
     public function definition()
     {
         return [
-            'user_id' => User::factory()->create()->id,
+            'user_id' => User::factory(),
             'ip' => '100.0.0.1',
             'ua' => 'foo',
             'referer' => 'http://example.com',
