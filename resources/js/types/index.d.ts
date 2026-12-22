@@ -11,12 +11,10 @@
  * 新しいコードでは以下のようにインポートして使用してください:
  * For new code, import types like this:
  * import type { ArticleList, UserShow } from '@/types/models';
- * import type { ArticleListResponse } from '@/types/api';
  */
 
 // Re-export organized types
 export type * as Models from "./models";
-export type * as Api from "./api";
 export type * as Utils from "./utils";
 export type * as Components from "./components";
 

@@ -219,7 +219,6 @@ return [
          */
         AppServiceProvider::class,
         App\Providers\AuthServiceProvider::class,
-        // App\Providers\BroadcastServiceProvider::class,
         DIServiceProvider::class,
         EventServiceProvider::class,
         RouteServiceProvider::class,

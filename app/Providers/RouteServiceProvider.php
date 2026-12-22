@@ -13,8 +13,6 @@ use Illuminate\Support\Facades\Route;
 
 class RouteServiceProvider extends ServiceProvider
 {
-    public const string HOME = '/';
-
     /**
      * アドオンファイルのダウンロード（articles.download）の上限。まとめてダウンロードを想定した値
      */

@@ -72,21 +72,4 @@ enum SimutransClimate: int
 
         return $climates;
     }
-
-    /**
-     * 日本語名を取得
-     */
-    public function labelJa(): string
-    {
-        return match ($this) {
-            self::Water => '水域',
-            self::Desert => '砂漠',
-            self::Tropic => '熱帯',
-            self::Mediterran => '地中海性',
-            self::Temperate => '温帯',
-            self::Tundra => 'ツンドラ',
-            self::Rocky => '岩地',
-            self::Arctic => '極地',
-        };
-    }
 }

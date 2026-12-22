@@ -18,14 +18,6 @@ class LatestAction
     /**
      * @return LengthAwarePaginator<int, Article>
      */
-    public function allPak(int $limit = 24): LengthAwarePaginator
-    {
-        return $this->articleRepository->getLatestAllPak($limit);
-    }
-
-    /**
-     * @return LengthAwarePaginator<int, Article>
-     */
     public function byPak(string $pak, int $limit = 24, ArticleListFilter $filter = new ArticleListFilter): LengthAwarePaginator
     {
         return $this->articleRepository->paginateLatest($pak, $limit, $filter);
