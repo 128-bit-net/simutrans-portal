@@ -165,6 +165,8 @@ export interface ArticleMypageBase {
   articles: number[];
   attachments: number[];
   published_at: string | null;
+  /** 予約した記事を公開するときに通知するか。新規作成の画面では無い */
+  notify_on_publish?: boolean;
   modified_at: string | null;
   created_at: string | null;
   updated_at: string | null;

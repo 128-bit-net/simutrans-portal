@@ -45,7 +45,7 @@ php artisan check:deadlink
 
 ### Article/PublishReservation
 
-公開日時を過ぎた予約投稿を公開します。毎分の指定です（本番の cron は 2 分周期）。
+公開日時を過ぎた予約投稿を公開します。予約のときに SNS 通知を希望した記事は、公開と同時に告知し、X のまとめにも載せます。毎分の指定です（本番の cron は 2 分周期）。
 
 ```bash
 php artisan article:publish-reservation

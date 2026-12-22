@@ -53,6 +53,7 @@ export const ArticleForm = () => {
       </div>
       {/* 下書きからも「公開する」で公開できるため、そのときも通知の希望を選べるようにする */}
       {(article.status === "publish" ||
+        article.status === "reservation" ||
         canChoosePublish(article.status, initialStatus)) && (
         <div>
           <FormCaption>公開時のSNS通知</FormCaption>
@@ -66,6 +67,9 @@ export const ArticleForm = () => {
             <TextSub>
               「公開する」で保存したときに通知します。下書き保存では通知の希望は残りません。
             </TextSub>
+          )}
+          {article.status === "reservation" && (
+            <TextSub>予約日時に公開したときに通知します。</TextSub>
           )}
         </div>
       )}

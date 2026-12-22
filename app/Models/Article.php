@@ -51,6 +51,8 @@ use Spatie\Feed\FeedItem;
  * @property ArticleStatus $status 公開状態
  * @property bool $pr PR記事
  * @property CarbonImmutable|null $published_at 投稿日時
+ * @property CarbonImmutable|null $original_published_at 予約にする前の公開日時（予約中だけ値を持つ）
+ * @property bool $notify_on_publish 予約した記事を公開するときに通知するか（予約中だけ true になる）
  * @property CarbonImmutable|null $modified_at 更新日時
  * @property CarbonImmutable|null $sns_digest_published_at Xデイリー集約投稿(sns:x-daily-digest)向けに新規公開として通知確定した日時
  * @property CarbonImmutable|null $sns_digest_updated_at Xデイリー集約投稿(sns:x-daily-digest)向けに更新として通知確定した日時
@@ -138,6 +140,8 @@ class Article extends Model implements Feedable
         'status',
         'pr',
         'published_at',
+        'original_published_at',
+        'notify_on_publish',
         'modified_at',
     ];
 
@@ -581,6 +585,8 @@ class Article extends Model implements Feedable
             'status' => ArticleStatus::class,
             'post_type' => ArticlePostType::class,
             'published_at' => 'immutable_datetime',
+            'original_published_at' => 'immutable_datetime',
+            'notify_on_publish' => 'boolean',
             'modified_at' => 'immutable_datetime',
             'sns_digest_published_at' => 'immutable_datetime',
             'sns_digest_updated_at' => 'immutable_datetime',

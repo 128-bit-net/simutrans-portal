@@ -41,6 +41,7 @@ class ArticleEdit extends JsonResource
             'created_at' => $createdAt?->format('Y-m-d\TH:i'),
             'published_at' => $publishedAt?->format('Y-m-d\TH:i'),
             'modified_at' => $modifiedAt?->format('Y-m-d\TH:i'),
+            'notify_on_publish' => $this->resource->notify_on_publish,
         ];
     }
 }
