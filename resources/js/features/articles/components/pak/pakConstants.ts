@@ -247,20 +247,6 @@ export const PLACEMENT_TRANSLATIONS: Record<number, string> = {
   2: "市街地", // City
 };
 
-/**
- * Climate translations (bit flags)
- */
-export const CLIMATE_TRANSLATIONS: Record<number, string> = {
-  0: "海上", // water_climate
-  1: "砂漠気候", // desert_climate
-  2: "熱帯気候", // tropic_climate
-  3: "地中海性気候", // mediterran_climate
-  4: "温暖気候", // temperate_climate
-  5: "ツンドラ気候", // tundra_climate
-  6: "氷雪気候", // rocky_climate
-  7: "極気候", // arctic_climate
-};
-
 // ============================================================================
 // Category Mapping
 // ============================================================================

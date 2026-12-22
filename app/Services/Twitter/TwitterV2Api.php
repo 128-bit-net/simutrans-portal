@@ -33,11 +33,6 @@ class TwitterV2Api extends TwitterOAuth
         );
     }
 
-    public function isPkceToken(): bool
-    {
-        return $this->pkceToken;
-    }
-
     public function applyPKCEToken(): void
     {
         if (! $this->pkceToken) {

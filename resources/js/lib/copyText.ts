@@ -43,28 +43,3 @@ export const copyToClipboard = async (
     return false;
   }
 };
-
-/**
- * @deprecated
- * この関数は非推奨です。useToast() フックの showSuccess/showError を
- * 直接使用してください。本関数は限定的な互換性のため残存しています。
- *
- * @example
- * ```typescript
- * const { showSuccess } = useToast();
- * showSuccess(message);  // 推奨される用法
- * ```
- *
- * @param message 表示するメッセージ
- * @param duration 表示時間（ミリ秒）
- */
-export const showToast = (message: string, duration: number = 3000): void => {
-  const toast = document.createElement("div");
-  toast.className =
-    "fixed bottom-4 right-4 bg-green-100 border border-green-300 text-green-800 px-4 py-3 rounded z-50";
-  toast.textContent = message;
-  document.body.appendChild(toast);
-  setTimeout(() => {
-    toast.remove();
-  }, duration);
-};

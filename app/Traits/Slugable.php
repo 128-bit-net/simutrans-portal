@@ -14,20 +14,6 @@ use Illuminate\Database\Eloquent\Builder;
 trait Slugable
 {
     /**
-     * スラッグがユニークか.
-     */
-    public function isUniqueSlug(): bool
-    {
-        $query = self::where('slug', $this->slug);
-        // IDがある＝保存済みなら自身を除く
-        if ($this->id) {
-            $query->where('id', '<>', $this->id);
-        }
-
-        return $query->doesntExist();
-    }
-
-    /**
      * 生のスラッグ入力値を、DBに保存される形式（正規化 + urlencode()済み）に変換する。
      *
      * {@see setSlugAttribute()}が保存時に使うのと全く同じ変換を公開しており、

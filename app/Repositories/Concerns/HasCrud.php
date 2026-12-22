@@ -53,20 +53,4 @@ trait HasCrud
     {
         $model->delete();
     }
-
-    /**
-     * ID でレコードを取得
-     */
-    public function findById(int $id): ?Model
-    {
-        return $this->model->find($id);
-    }
-
-    /**
-     * ID でレコードを取得（存在しない場合は例外）
-     */
-    public function findByIdOrFail(int $id): Model
-    {
-        return $this->model->findOrFail($id);
-    }
 }

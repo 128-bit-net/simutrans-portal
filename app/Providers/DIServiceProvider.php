@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use Abraham\TwitterOAuth\TwitterOAuth;
 use App\Repositories\Attachment\FileInfoRepository;
 use App\Services\BlueSky\BlueSkyApiClient;
 use App\Services\BlueSky\ResizeByFileSize;
@@ -39,7 +38,6 @@ class DIServiceProvider extends ServiceProvider implements DeferrableProvider
             ReadmeExtractor::class,
             MarkdownService::class,
             FileInfoService::class,
-            TwitterOAuth::class,
             MisskeyApiClient::class,
             BlueSkyApiClient::class,
         ];
@@ -75,13 +73,6 @@ class DIServiceProvider extends ServiceProvider implements DeferrableProvider
                 $this->app->make(PakExtractor::class),
                 $this->app->make(ReadmeExtractor::class),
             ]
-        ));
-
-        $this->app->bind(TwitterOAuth::class, fn ($app): TwitterOAuth => new TwitterOAuth(
-            Config::string('services.twitter.access_token'),
-            Config::string('services.twitter.access_secret'),
-            null,
-            Config::string('services.twitter.bearer_token'),
         ));
 
         $this->app->bind(MisskeyApiClient::class, fn ($app): MisskeyApiClient => new MisskeyApiClient(

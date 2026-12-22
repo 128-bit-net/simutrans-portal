@@ -20,7 +20,8 @@ jobs:
       - uses: ./.github/actions/php
       - run: sh tests/Shell/DeployPermissionsTest.sh
       - run: sh tests/Shell/UploadServingTest.sh
-      - run: composer run pint
+      # 違反を直さず落とす（composer run pint は直してしまうので、違反があっても通る）
+      - run: ./vendor/bin/pint --test
 
   lint-frontend:
     name: Lint (Frontend)
@@ -31,7 +32,8 @@ jobs:
       - uses: ./.github/actions/nodejs
       - run: npm run build
       - run: npm run types
-      - run: npm run lint
+      - run: npx eslint .
+      - run: npm run format:check
 
   phpstan:
     name: Static Analysis (PHPStan)

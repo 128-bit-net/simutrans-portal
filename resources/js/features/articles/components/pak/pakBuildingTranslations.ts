@@ -4,7 +4,6 @@
 
 import {
   BUILDING_TYPE_TRANSLATIONS,
-  CLIMATE_TRANSLATIONS,
   PLACEMENT_TRANSLATIONS,
   SYSTEM_TYPE_TRANSLATIONS,
 } from "./pakConstants";
@@ -45,19 +44,4 @@ export function getEnablesString(enables: number | undefined): string {
 export function getPlacementName(placement: number | undefined): string {
   if (placement === undefined) return "";
   return PLACEMENT_TRANSLATIONS[placement] || String(placement);
-}
-
-/**
- * 気候名を日本語に変換（ビットフラグから複数気候に対応）
- */
-export function getClimateNames(climates: number | undefined): string {
-  if (climates === undefined) return "";
-
-  const names: string[] = [];
-  for (let i = 0; i < 8; i++) {
-    if (climates & (1 << i)) {
-      names.push(CLIMATE_TRANSLATIONS[i]);
-    }
-  }
-  return names.join("、") || "なし";
 }

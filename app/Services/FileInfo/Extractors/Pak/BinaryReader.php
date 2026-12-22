@@ -124,21 +124,6 @@ class BinaryReader
         return $result;
     }
 
-    public function readNullTerminatedString(): string
-    {
-        $start = $this->position;
-        $end = strpos($this->binary, "\0", $start);
-
-        if ($end === false) {
-            throw InvalidPakFileException::unexpectedEof();
-        }
-
-        $result = substr($this->binary, $start, $end - $start);
-        $this->position = $end + 1;
-
-        return $result;
-    }
-
     public function skip(int $bytes): void
     {
         if (! $this->hasMore($bytes)) {
@@ -165,11 +150,6 @@ class BinaryReader
     public function hasMore(int $bytes = 1): bool
     {
         return $this->position + $bytes <= strlen($this->binary);
-    }
-
-    public function getRemainingLength(): int
-    {
-        return strlen($this->binary) - $this->position;
     }
 
     public function getBinary(): string

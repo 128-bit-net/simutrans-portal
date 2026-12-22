@@ -44,7 +44,6 @@ resources/js/
 │   │   │   ├── SimilarAddons.tsx
 │   │   │   ├── Tags.tsx
 │   │   │   ├── TextPre.tsx
-│   │   │   ├── TitleH3.tsx
 │   │   │   ├── TitleH4.tsx
 │   │   │   ├── pak/        # Pak関連メタデータ
 │   │   │   │   ├── PakGenericMetadata.tsx

@@ -4,3 +4,5 @@ public/
 
 # Blade ファイルのフォーマットを無視
 resources/views/
+# ビルドで lang/ から作る
+resources/js/utils/ja.json
