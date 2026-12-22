@@ -12,6 +12,7 @@ use App\Models\User;
 use Database\Seeders\Verification\AccountSeeder;
 use Database\Seeders\VerificationSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Tests\Feature\TestCase;
@@ -72,6 +73,10 @@ class VerificationSeederTest extends TestCase
             $this->assertAuthenticatedAs(User::where('email', $email)->firstOrFail());
             auth()->logout();
         }
+
+        // ログインできる共通パスワードのアカウント以外は作らない
+        $this->assertSame(21, User::withTrashed()->count());
+        $this->assertTrue(User::withTrashed()->get()->every(fn (User $user): bool => Hash::check(MaskPersonalData::PASSWORD, $user->password)));
 
         $this->assertTrue(User::where('email', AccountSeeder::ADMIN)->firstOrFail()->isAdmin());
         $this->assertNull(User::where('email', AccountSeeder::UNVERIFIED)->firstOrFail()->email_verified_at);
