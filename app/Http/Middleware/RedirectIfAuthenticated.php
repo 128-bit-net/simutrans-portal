@@ -6,7 +6,6 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use Closure;
-use Illuminate\Auth\Events\Login;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -37,7 +36,7 @@ class RedirectIfAuthenticated
                     return redirect()->intended('admin');
                 }
 
-                return redirect()->intended(route(Login::class));
+                return redirect()->intended(route('mypage.index'));
             }
         }
 

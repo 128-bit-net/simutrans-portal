@@ -52,6 +52,8 @@ class MyListRepository
     {
         $query = $this->model
             ->where('is_public', true)
+            // 退会したユーザーのリストは出さない
+            ->has('user')
             ->withCount([
                 'items as items_count' => function ($query): void {
                     $query->whereHas('article', function ($articleQuery): void {
@@ -81,6 +83,8 @@ class MyListRepository
     {
         return $this->model
             ->where('is_public', true)
+            // 退会したユーザーのリストは出さない
+            ->has('user')
             ->where('slug', $slug)
             ->withCount([
                 'items as items_count' => function ($query): void {

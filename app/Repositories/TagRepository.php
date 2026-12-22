@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\ArticleStatus;
 use App\Models\Tag;
 use App\Repositories\Concerns\HasCrud;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
 class TagRepository
@@ -61,7 +63,7 @@ class TagRepository
     }
 
     /**
-     * 一覧表示用のタグ一覧を取得する
+     * 一覧表示用に、公開中の記事が付いたタグを記事の多い順に取得する
      *
      * @return Collection<int,Tag>
      */
@@ -70,6 +72,11 @@ class TagRepository
         return $this->model->query()
             ->select(['tags.id', 'tags.name', DB::raw('COUNT(article_tag.article_id) as articles_count')])
             ->join('article_tag', 'tags.id', '=', 'article_tag.tag_id')
+            ->join('articles', fn (JoinClause $join) => $join->on('articles.id', '=', 'article_tag.article_id')
+                ->where('articles.status', ArticleStatus::Publish)
+                ->whereNull('articles.deleted_at'))
+            ->join('users', fn (JoinClause $join) => $join->on('users.id', '=', 'articles.user_id')
+                ->whereNull('users.deleted_at'))
             ->groupBy('tags.id', 'tags.name')
             ->orderByRaw('COUNT(article_tag.article_id) DESC')
             ->get();

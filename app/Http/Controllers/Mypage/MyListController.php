@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Mypage;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\MyList\ListMyListItemsRequest;
+use App\Http\Requests\MyList\ListMyListsRequest;
 use App\Http\Requests\MyList\ReorderMyListItemsRequest;
 use App\Http\Requests\MyList\StoreMyListItemRequest;
 use App\Http\Requests\MyList\StoreMyListRequest;
@@ -17,7 +19,6 @@ use App\Models\MyList;
 use App\Models\MyListItem;
 use App\Services\MyListService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\ResourceCollection;
 
 class MyListController extends Controller
@@ -27,12 +28,12 @@ class MyListController extends Controller
     /**
      * 自分のマイリスト一覧取得
      */
-    public function index(Request $request): ResourceCollection
+    public function index(ListMyListsRequest $request): ResourceCollection
     {
         $user = $this->loggedinUser();
-        $page = (int) $request->query('page', 1);
-        $perPage = (int) $request->query('per_page', 20);
-        $sort = (string) $request->query('sort', 'updated_at:desc');
+        $page = (int) $request->validated('page', 1);
+        $perPage = (int) $request->validated('per_page', 20);
+        $sort = (string) $request->validated('sort', 'updated_at:desc');
 
         $lists = $this->service->getListsForUser($user, $page, $perPage, $sort);
 
@@ -71,7 +72,7 @@ class MyListController extends Controller
 
         $updatedList = $this->service->updateList($mylist, $title, $note, $isPublic);
 
-        return new MyListShowResource($updatedList);
+        return new MyListShowResource($updatedList->loadCount('items'));
     }
 
     /**
@@ -89,13 +90,13 @@ class MyListController extends Controller
     /**
      * リスト内のアイテム一覧取得
      */
-    public function getItems(Request $request, MyList $mylist): ResourceCollection
+    public function getItems(ListMyListItemsRequest $request, MyList $mylist): ResourceCollection
     {
         $this->authorize('view', $mylist);
 
-        $page = (int) $request->query('page', 1);
-        $perPage = (int) $request->query('per_page', 20);
-        $sort = (string) $request->query('sort', 'position');
+        $page = (int) $request->validated('page', 1);
+        $perPage = (int) $request->validated('per_page', 20);
+        $sort = (string) $request->validated('sort', 'position');
 
         $items = $this->service->getItemsForList($mylist, $page, $perPage, $sort);
 
@@ -137,12 +138,10 @@ class MyListController extends Controller
         $this->authorize('update', $mylist);
         abort_if($item->list_id !== $mylist->id, 404);
 
-        /** @var string|null $note */
-        $note = $request->validated('note');
-        /** @var int|null $position */
-        $position = $request->validated('position');
+        /** @var array{note?: string|null, position?: int|null} $validated */
+        $validated = $request->validated();
 
-        $updatedItem = $this->service->updateItem($item, $note, $position);
+        $updatedItem = $this->service->updateItem($item, $validated);
 
         return new MyListItemResource($updatedItem);
     }

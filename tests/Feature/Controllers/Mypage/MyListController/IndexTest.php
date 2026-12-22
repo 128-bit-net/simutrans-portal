@@ -6,6 +6,7 @@ namespace Tests\Feature\Controllers\Mypage\MyListController;
 
 use App\Models\MyList;
 use App\Models\User;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\TestCase;
 
 class IndexTest extends TestCase
@@ -43,5 +44,27 @@ class IndexTest extends TestCase
     public function test_returns_401_when_unauthenticated(): void
     {
         $this->getJson('/api/v1/mylist')->assertUnauthorized();
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidQueries(): array
+    {
+        return [
+            'unknown sort column' => ['sort=password'],
+            'too many results' => ['per_page=101'],
+            'zero results' => ['per_page=0'],
+        ];
+    }
+
+    #[DataProvider('invalidQueries')]
+    public function test_rejects_invalid_queries_for_lists_and_items(string $query): void
+    {
+        $list = MyList::factory()->create();
+
+        foreach (['/api/v1/mylist', "/api/v1/mylist/{$list->id}/items"] as $url) {
+            $this->actingAs($list->user)->getJson($url.'?'.$query)->assertUnprocessable();
+        }
     }
 }

@@ -41,7 +41,7 @@ class SitemapControllerTest extends TestCase
         // 動的URL
         $userIdentifier = $user->nickname ?? $user->id;
         $this->assertStringContainsString('<loc>'.$baseUrl.'/users/'.$userIdentifier.'</loc>', $xml);
-        $this->assertStringContainsString('<loc>'.$baseUrl.'/tags/'.urlencode($tag->name).'</loc>', $xml);
+        $this->assertStringContainsString('<loc>'.$baseUrl.'/tags/'.$tag->id.'</loc>', $xml);
         $this->assertStringContainsString('<loc>'.$baseUrl.'/mylist/'.$myList->slug.'</loc>', $xml);
         $this->assertStringContainsString('<loc>'.$baseUrl.'/users/'.$userIdentifier.'/'.$article->slug.'</loc>', $xml);
     }
@@ -92,6 +92,29 @@ class SitemapControllerTest extends TestCase
         $this->assertStringContainsString('<loc>'.$baseUrl.'/users/'.$userIdentifier.'</loc>', $xml);
         $this->assertStringContainsString('<loc>'.$baseUrl.'/users/'.$userIdentifier.'/'.$publishedArticle->slug.'</loc>', $xml);
         $this->assertStringContainsString('<loc>'.$baseUrl.'/mylist/'.$publicMyList->slug.'</loc>', $xml);
-        $this->assertStringContainsString('<loc>'.$baseUrl.'/tags/'.urlencode($tagWithoutArticles->name).'</loc>', $xml);
+        $this->assertStringContainsString('<loc>'.$baseUrl.'/tags/'.$tagWithoutArticles->id.'</loc>', $xml);
+    }
+
+    public function test_タグの_ur_lは開ける(): void
+    {
+        $tag = Tag::factory()->create();
+        Article::factory()->publish()->create()->tags()->attach($tag);
+
+        $url = route('tags.show', $tag);
+
+        $this->assertStringContainsString('<loc>'.$url.'</loc>', (string) $this->get('/sitemap.xml')->getContent());
+        $this->get($url)->assertOk();
+    }
+
+    public function test_公開中の記事が無いユーザーとタグは載せない(): void
+    {
+        $tag = Tag::factory()->create();
+        $article = Article::factory()->draft()->create();
+        $article->tags()->attach($tag);
+
+        $xml = (string) $this->get('/sitemap.xml')->getContent();
+
+        $this->assertStringNotContainsString('<loc>'.route('tags.show', $tag).'</loc>', $xml);
+        $this->assertStringNotContainsString('<loc>'.route('users.show', $article->user->nickname ?? $article->user_id).'</loc>', $xml);
     }
 }

@@ -5,7 +5,7 @@
 
 <a
   href="{{ $url }}"
-  {{ $external ? 'target="_blank" rel="noopener noreferrer"' : '' }}
+  @if ($external) target="_blank" rel="noopener noreferrer" @endif
   class="v2-link"
 >
   {{ $title ?? $url }}

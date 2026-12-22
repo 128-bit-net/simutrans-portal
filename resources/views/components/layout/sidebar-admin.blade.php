@@ -9,24 +9,8 @@
         <li>
           <x-ui.link :url="route('admin.oauth.twitter.authorize')" :title="'認証'" />
         </li>
-        <li>
-          <x-ui.link :url="route('admin.oauth.twitter.refresh')" :title="'トークンリフレッシュ'" />
-        </li>
-        <li>
-          <x-ui.link :url="route('admin.oauth.twitter.revoke')" :title="'トークン削除'" />
-        </li>
       </ul>
     </li>
-    @if (Illuminate\Support\Facades\Route::has('l5-swagger.default.api'))
-      <li>
-        ドキュメント
-        <ul class="ml-3 space-y-2">
-          <li>
-            <x-ui.link :url="route('l5-swagger.default.api')" :title="'APIドキュメント'" />
-          </li>
-        </ul>
-      </li>
-    @endif
     <li>
       その他
       <ul class="ml-3 space-y-2">

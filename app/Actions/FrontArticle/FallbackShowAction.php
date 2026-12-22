@@ -9,11 +9,14 @@ use Illuminate\Http\RedirectResponse;
 
 class FallbackShowAction
 {
+    /**
+     * 転送先の URL に投稿者名と記事 URL が入るので、公開中の記事だけを案内する
+     */
     public function __invoke(int|string $slugOrId): RedirectResponse
     {
         $article = is_numeric($slugOrId)
-            ? Article::findOrFail($slugOrId)
-            : Article::slug($slugOrId)->orderBy('id', 'asc')->firstOrFail();
+            ? Article::active()->findOrFail($slugOrId)
+            : Article::active()->slug($slugOrId)->orderBy('id', 'asc')->firstOrFail();
 
         return redirect($article->showUrl(), 302);
     }

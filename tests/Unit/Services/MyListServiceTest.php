@@ -50,10 +50,6 @@ class MyListServiceTest extends TestCase
             }))
             ->andReturn($list);
 
-        $this->listRepository->shouldReceive('update')
-            ->once()
-            ->with($list, []);
-
         $result = $this->service->createList($user, 'Test', null, true);
 
         $this->assertSame($list, $result);
@@ -76,10 +72,6 @@ class MyListServiceTest extends TestCase
                     && isset($data['slug']);
             }))
             ->andReturn($list);
-
-        $this->listRepository->shouldReceive('update')
-            ->once()
-            ->with($list, []);
 
         $result = $this->service->createList($user, 'Test', null, false);
 
@@ -147,7 +139,7 @@ class MyListServiceTest extends TestCase
 
         $item->shouldReceive('refresh')->once();
 
-        $result = $this->service->updateItem($item, 'New note', 10);
+        $result = $this->service->updateItem($item, ['note' => 'New note', 'position' => 10]);
 
         $this->assertSame($item, $result);
     }
@@ -159,7 +151,7 @@ class MyListServiceTest extends TestCase
         $this->itemRepository->shouldNotReceive('update');
         $item->shouldNotReceive('refresh');
 
-        $result = $this->service->updateItem($item, null, null);
+        $result = $this->service->updateItem($item, ['position' => null]);
 
         $this->assertSame($item, $result);
     }

@@ -94,6 +94,7 @@ class UserRepository
                     ->from('articles as a')
                     ->whereColumn('a.user_id', 'users.id')
                     ->where('a.status', ArticleStatus::Publish)
+                    ->whereNull('a.deleted_at')
             )
             ->orderBy('name', 'asc')
             ->get();
@@ -113,6 +114,7 @@ class UserRepository
                     ->from('articles as a')
                     ->whereColumn('a.user_id', 'users.id')
                     ->where('a.status', ArticleStatus::Publish)
+                    ->whereNull('a.deleted_at')
             )
             ->where(function ($q) use ($prefix): void {
                 $q->where('users.nickname', 'like', $prefix.'%')
@@ -134,7 +136,8 @@ class UserRepository
             ->select(['users.id', 'users.name', 'users.nickname', DB::raw('count(articles.id) as articles_count')])
             ->join('articles', function ($join): void {
                 $join->on('articles.user_id', '=', 'users.id')
-                    ->where('articles.status', ArticleStatus::Publish);
+                    ->where('articles.status', ArticleStatus::Publish)
+                    ->whereNull('articles.deleted_at');
             })
             ->groupBy('users.id')
             ->orderByRaw('COUNT(articles.id) DESC')

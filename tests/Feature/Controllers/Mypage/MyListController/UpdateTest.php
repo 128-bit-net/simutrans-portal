@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Controllers\Mypage\MyListController;
 
 use App\Models\MyList;
+use App\Models\MyListItem;
 use App\Models\User;
 use Tests\Feature\TestCase;
 
@@ -73,5 +74,16 @@ class UpdateTest extends TestCase
             ->patchJson("/api/v1/mylist/{$list->id}", ['title' => ''])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['title']);
+    }
+
+    public function test_response_keeps_items_count(): void
+    {
+        $list = MyList::factory()->create();
+        MyListItem::factory()->count(2)->create(['list_id' => $list->id]);
+
+        $this->actingAs($list->user)
+            ->patchJson("/api/v1/mylist/{$list->id}", ['title' => 'New title'])
+            ->assertOk()
+            ->assertJsonPath('data.items_count', 2);
     }
 }
