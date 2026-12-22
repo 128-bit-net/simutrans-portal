@@ -18,6 +18,13 @@ class Check
 
     private const int INTERVAL_SEC = 1;
 
+    /**
+     * リンク先が無いとは言い切れない応答（アクセスの拒否・混雑・一時的な障害）
+     *
+     * @var list<int>
+     */
+    private const array INCONCLUSIVE_STATUSES = [403, 408, 425, 429, 502, 503, 504];
+
     private bool $changeAnyArticle = false;
 
     public function __construct(
@@ -92,10 +99,10 @@ class Check
      * リンク切れかどうかを判定する。
      *
      * 戻り値は3値:
-     * - true: リンク切れ確定（200 OK以外の応答を受け取り続けた）
-     * - false: 生存確認済み（200 OKを受信した）
-     * - null: 判定不能（FAILED_LIMIT回とも一度も応答を受け取れなかった。
-     *   接続不能を「生存」と同一視して履歴をクリアしないよう、呼び出し元で
+     * - true: リンク切れ確定（成功の応答が無く、リンク切れを示す応答が1回以上あった）
+     * - false: 生存確認済み（2xxを受信した）
+     * - null: 判定不能（接続できない、またはINCONCLUSIVE_STATUSESの応答だけだった。
+     *   「生存」と同一視して履歴をクリアしないよう、呼び出し元で
      *   このケースは何もせずスキップする）
      */
     private function isDead(Article $article): ?bool
@@ -104,7 +111,7 @@ class Check
             return false;
         }
 
-        $receivedResponse = false;
+        $foundDead = false;
 
         for ($i = 0; $i < self::FAILED_LIMIT; $i++) {
             if (! in_array($article->contents->link, [null, '', '0'], true)) {
@@ -113,13 +120,12 @@ class Check
                 if ($info === null) {
                     logger('[DeadLinkChecker] could not connect.', [$article->contents->link]);
                 } else {
-                    $receivedResponse = true;
-
-                    foreach ($info as $inf) {
-                        if (mb_stripos($inf, '200 OK') !== false) {
-                            return false;
-                        }
+                    $status = $this->finalStatus($info);
+                    if ($status >= 200 && $status < 300) {
+                        return false;
                     }
+
+                    $foundDead = $foundDead || ! in_array($status, self::INCONCLUSIVE_STATUSES, true);
 
                     logger('[DeadLinkChecker] status check failed.', [$article->contents->link, ...$info]);
                 }
@@ -130,6 +136,23 @@ class Check
             }
         }
 
-        return $receivedResponse ? true : null;
+        return $foundDead ? true : null;
+    }
+
+    /**
+     * リダイレクトをたどった最後の応答のステータスコード。読み取れなければ null
+     *
+     * @param  array<string>  $headers
+     */
+    private function finalStatus(array $headers): ?int
+    {
+        $status = null;
+        foreach ($headers as $header) {
+            if (preg_match('/^HTTP\/\S+\s+(\d{3})\b/i', $header, $matches) === 1) {
+                $status = (int) $matches[1];
+            }
+        }
+
+        return $status;
     }
 }
