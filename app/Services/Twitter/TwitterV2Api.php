@@ -66,12 +66,10 @@ class TwitterV2Api extends TwitterOAuth
         try {
             return $this->pKCEService->refreshToken($token);
         } catch (ClientException $clientException) {
+            // 混雑や設定の誤りでも 4xx になるので、トークンは消さない。失効していれば管理画面で認証し直すと上書きされる
             report($clientException);
-            try {
-                $this->pKCEService->revokeToken($token);
-            } finally {
-                throw new PKCETokenRefreshFailedException;
-            }
+
+            throw new PKCETokenRefreshFailedException;
         }
     }
 }

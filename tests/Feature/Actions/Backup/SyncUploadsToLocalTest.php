@@ -8,6 +8,7 @@ use App\Actions\Backup\SyncUploadsToLocal;
 use App\Actions\Backup\UploadSyncResult;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\Feature\TestCase;
 
 class SyncUploadsToLocalTest extends TestCase
@@ -101,14 +102,13 @@ class SyncUploadsToLocalTest extends TestCase
         $this->assertSame(['RuntimeException'], $result->failureCodes);
     }
 
-    public function test_missing_source_is_complete_with_nothing_to_do(): void
+    public function test_missing_source_is_not_reported_as_complete(): void
     {
         File::deleteDirectory($this->source);
 
-        $result = $this->sync();
+        $this->expectException(RuntimeException::class);
 
-        $this->assertSame(0, $result->transferred);
-        $this->assertTrue($result->complete);
+        $this->sync();
     }
 
     private function writeSource(string $path, string $contents, int $mtime): void

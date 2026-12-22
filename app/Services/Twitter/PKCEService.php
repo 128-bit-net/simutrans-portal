@@ -84,8 +84,6 @@ class PKCEService
          */
         $data = json_decode($response->getBody()->getContents(), true);
 
-        logger('[PKCEService] generateToken', (array) $data);
-
         return $this->oauthTokenRepository->updateOrCreate(
             ['application' => 'twitter'],
             [
@@ -137,7 +135,9 @@ class PKCEService
                     'token_type_hint' => 'access_token',
                 ],
             ]);
-        } catch (Throwable) {
+        } catch (Throwable $throwable) {
+            // X 側で無効にできなくても、手元のトークンは消す
+            report($throwable);
         }
 
         $this->oauthTokenRepository->delete($oauthToken);

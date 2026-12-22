@@ -88,6 +88,7 @@ return [
             'via' => Logger::class,
             'level' => 'info',
             'url' => env('DISCORD_WEBHOOK_NOTIFICATION'),
+            'ignore_exceptions' => true, // Discord送信失敗を無視
         ],
 
         'discord_invite' => [
@@ -95,6 +96,7 @@ return [
             'via' => Logger::class,
             'level' => 'info',
             'url' => env('DISCORD_WEBHOOK_INVITE'),
+            'ignore_exceptions' => true, // Discord送信失敗を無視
         ],
 
         'discord_backup' => [

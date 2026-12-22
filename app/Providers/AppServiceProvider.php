@@ -6,6 +6,8 @@ namespace App\Providers;
 
 use App\Services\MarkdownService;
 use Carbon\CarbonImmutable;
+use GuzzleHttp\Client;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Blade;
@@ -13,6 +15,8 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
+use MarvinLabs\DiscordLogger\Contracts\DiscordWebHook;
+use MarvinLabs\DiscordLogger\Discord\GuzzleWebHook;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -20,7 +24,14 @@ class AppServiceProvider extends ServiceProvider
      * Register any application services.
      */
     #[\Override]
-    public function register(): void {}
+    public function register(): void
+    {
+        // 既定では待ち時間に上限が無く、Discord が応答しない間、記事の保存などの処理も止まる
+        $this->app->bind(DiscordWebHook::class, fn (Application $app, array $params): DiscordWebHook => new GuzzleWebHook(
+            new Client(['connect_timeout' => 3, 'timeout' => 5]),
+            $params['url'],
+        ));
+    }
 
     /**
      * Bootstrap any application services.

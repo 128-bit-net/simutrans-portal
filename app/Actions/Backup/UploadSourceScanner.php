@@ -8,6 +8,7 @@ use FilesystemIterator;
 use Generator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use RuntimeException;
 
 /**
  * 同期元のファイルを一覧にする。数が増えても一度に持つ量が増えないよう、
@@ -20,13 +21,10 @@ class UploadSourceScanner
      */
     public function batches(string $source): Generator
     {
-        if (! is_dir($source)) {
-            return;
-        }
-
-        $entries = scandir($source);
+        // 0 件として返すと、同期元が外れていても同期が成功したことになる
+        $entries = is_dir($source) ? scandir($source) : false;
         if ($entries === false) {
-            return;
+            throw new RuntimeException('Failed to read the upload source directory.');
         }
 
         sort($entries, SORT_STRING);

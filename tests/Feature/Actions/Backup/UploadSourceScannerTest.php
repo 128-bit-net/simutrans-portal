@@ -7,6 +7,7 @@ namespace Tests\Feature\Actions\Backup;
 use App\Actions\Backup\UploadSourceScanner;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\Feature\TestCase;
 
 class UploadSourceScannerTest extends TestCase
@@ -33,8 +34,10 @@ class UploadSourceScannerTest extends TestCase
         $this->assertSame(['root.txt'], array_keys($batches[2]));
     }
 
-    public function test_missing_source_yields_nothing(): void
+    public function test_missing_source_is_an_error(): void
     {
-        $this->assertSame([], iterator_to_array((new UploadSourceScanner)->batches(storage_path('framework/testing/none-'.Str::uuid())), false));
+        $this->expectException(RuntimeException::class);
+
+        iterator_to_array((new UploadSourceScanner)->batches(storage_path('framework/testing/none-'.Str::uuid())), false);
     }
 }
