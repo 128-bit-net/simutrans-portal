@@ -249,7 +249,7 @@ export const MyListEditModal = ({
           </Checkbox>
         </div>
         <div className="text-sm v2-text-sub">
-          公開すると、URLを知っている人が閲覧できます
+          公開すると、公開マイリスト一覧に載り、誰でも閲覧できます
         </div>
 
         <div className="flex gap-2 justify-end mt-6">

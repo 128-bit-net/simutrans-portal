@@ -53,6 +53,12 @@ type Options = {
   isCancelled?: () => boolean;
 };
 
+/**
+ * 続けて保存するときに空ける時間（ミリ秒）。
+ * Chromium は 1 秒に 10 件を超える保存を黙って捨て、ページからは分からない。それより十分に遅くする
+ */
+export const SAVE_INTERVAL_MS = 150;
+
 /** Retry-After が読めなかったときの待ち時間（秒） */
 export const DEFAULT_RETRY_AFTER_SECONDS = 60;
 
@@ -161,6 +167,8 @@ export const downloadSequentially = async (
   const targets = items.filter((item) => item.download_url);
   const result: BulkResult = { succeeded: [], failed: [], skipped: [] };
 
+  let lastSavedAt: number | undefined;
+
   for (let index = 0; index < targets.length; index++) {
     const item = targets[index];
     if (isCancelled()) {
@@ -236,6 +244,13 @@ export const downloadSequentially = async (
 
       try {
         const blob = await response.blob();
+        if (lastSavedAt !== undefined) {
+          const waitMs = lastSavedAt + SAVE_INTERVAL_MS - now();
+          if (waitMs > 0) {
+            // 時計が戻されても待ちすぎないよう、間隔より長くは待たない
+            await sleep(Math.min(waitMs, SAVE_INTERVAL_MS));
+          }
+        }
         saveBlob(
           blob,
           fileNameFromDisposition(
@@ -243,6 +258,7 @@ export const downloadSequentially = async (
             item.title
           )
         );
+        lastSavedAt = now();
         saved = true;
       } catch {
         // 本文の途中で切れた。サーバーは数え済みなので取り直さない

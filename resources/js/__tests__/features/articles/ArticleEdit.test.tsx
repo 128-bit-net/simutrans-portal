@@ -547,4 +547,83 @@ describe("ArticleEdit", () => {
       expect(screen.getByText(/未保存の変更/)).toBeInTheDocument();
     });
   });
+
+  it.each([401, 419])(
+    "ログインが切れて保存できないとき（%i）は、別のタブでのログインを案内する",
+    async (status) => {
+      mockSetValidationErrorFrom.mockReturnValue(false);
+      vi.spyOn(mockedAxios, "post").mockRejectedValue({
+        isAxiosError: true,
+        response: { status, data: {} },
+      });
+
+      render(<ArticleEdit />);
+      fireEvent.click(screen.getByRole("button", { name: "公開内容を更新" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "入力内容は保持しています"
+      );
+      const link = screen.getByRole("link", { name: "別のタブでログイン" });
+      expect(link).toHaveAttribute("href", "/login");
+      expect(link).toHaveAttribute("target", "_blank");
+    }
+  );
+
+  describe("pak を選んでいないときの確認", () => {
+    const mockAddon = (
+      categoryIds: number[],
+      initialStatus: ArticleStatus = "draft",
+      status: ArticleStatus = "draft"
+    ) =>
+      vi.mocked(useArticleEditor).mockImplementation((selector) =>
+        selector({
+          article: {
+            ...mockArticle,
+            status,
+            post_type: "addon-post",
+            categories: categoryIds,
+          },
+          initialArticle: { ...mockArticle, status: initialStatus },
+          categories: { pak: [{ id: 3 }], addon: [{ id: 8 }] },
+        } as unknown as ReturnType<typeof useArticleEditor.getState>)
+      );
+
+    beforeEach(() => {
+      vi.spyOn(mockedAxios, "post").mockResolvedValue({
+        data: { article_id: 1 },
+      } as AxiosResponse);
+    });
+
+    it("公開の前に確認し、取り消すと保存しない。進めると保存する", async () => {
+      const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+      mockAddon([8]);
+      render(<ArticleEdit />);
+
+      fireEvent.click(screen.getByRole("button", { name: "公開する" }));
+      expect(confirm).toHaveBeenCalledWith(
+        expect.stringContaining("Pakが選ばれていません")
+      );
+      expect(mockedAxios.post).not.toHaveBeenCalled();
+
+      confirm.mockReturnValue(true);
+      fireEvent.click(screen.getByRole("button", { name: "公開する" }));
+      await waitFor(() => expect(mockedAxios.post).toHaveBeenCalledTimes(1));
+    });
+
+    it.each([
+      ["pak を選んで公開", [3], "draft", "draft", "公開する"],
+      ["下書き保存", [], "draft", "draft", "下書きを保存"],
+      ["公開中の更新", [], "publish", "publish", "公開内容を更新"],
+    ] as const)("%sでは確認しない", async (_, ids, initial, status, label) => {
+      const confirm = vi.spyOn(window, "confirm");
+      confirm.mockClear();
+      mockAddon([...ids], initial, status);
+      render(<ArticleEdit />);
+
+      fireEvent.click(screen.getByRole("button", { name: label }));
+
+      await waitFor(() => expect(mockedAxios.post).toHaveBeenCalledTimes(1));
+      expect(confirm).not.toHaveBeenCalled();
+    });
+  });
 });

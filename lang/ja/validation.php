@@ -85,6 +85,7 @@ return [
         'string' => ':attributeは、:max文字以下で指定してください。',
         'array' => ':attributeは:max個以下指定してください。',
     ],
+    'extensions' => ':attributeは、拡張子が:valuesのものを指定してください。',
     'mimes' => ':attributeには:valuesタイプのファイルを指定してください。',
     'mimetypes' => ':attributeには:valuesタイプのファイルを指定してください。',
     'min' => [

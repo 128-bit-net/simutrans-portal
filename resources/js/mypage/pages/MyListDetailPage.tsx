@@ -2,6 +2,11 @@ import { createRoot } from "react-dom/client";
 import { useState, useEffect } from "react";
 import { AppWrapper } from "../../components/AppWrapper";
 import { extractErrorMessage } from "@/lib/errorHandler";
+import { BulkSelection } from "@/features/bulkDownload/BulkSelection";
+import {
+  toSelectableArticle,
+  toSelectableArticles,
+} from "@/features/mylist/selectableArticles";
 import { fetchAllPages } from "@/lib/fetchAllPages";
 import { MyListItemsTable } from "../../features/mylist/MyListItemsTable";
 import type { MyListItemShow } from "@/types/models";
@@ -47,34 +52,48 @@ if (app) {
     };
 
     return (
-      <>
-        {/* エラー表示 */}
-        {error && (
-          <div className="v2-card v2-card-danger mb-6" role="alert">
-            <p className="v2-text-body">{error}</p>
-          </div>
-        )}
-
-        {/* アイテム一覧 */}
-        {isLoading ? (
-          <div className="v2-card v2-card-main">
-            <div className="v2-text-center py-12">
-              <p className="v2-text-body text-gray-500">読み込み中...</p>
-            </div>
-          </div>
-        ) : (
+      // 並べ替えなどの再読み込みで選択の帯が作り直されないよう、読み込み表示の外側に置く
+      <BulkSelection
+        isAuthenticated
+        selectAllTargets={toSelectableArticles(items)}
+      >
+        {(renderSelect) => (
           <>
-            {items.length > 0 && (
-              <p className="text-sm v2-text-sub mb-4">全 {items.length} 件</p>
+            {/* エラー表示 */}
+            {error && (
+              <div className="v2-card v2-card-danger mb-6" role="alert">
+                <p className="v2-text-body">{error}</p>
+              </div>
             )}
-            <MyListItemsTable
-              items={items}
-              listId={listId}
-              onUpdate={handleUpdate}
-            />
+
+            {/* アイテム一覧 */}
+            {isLoading ? (
+              <div className="v2-card v2-card-main">
+                <div className="v2-text-center py-12">
+                  <p className="v2-text-body text-gray-500">読み込み中...</p>
+                </div>
+              </div>
+            ) : (
+              <>
+                {items.length > 0 && (
+                  <p className="text-sm v2-text-sub mb-4">
+                    全 {items.length} 件
+                  </p>
+                )}
+                <MyListItemsTable
+                  items={items}
+                  listId={listId}
+                  onUpdate={handleUpdate}
+                  renderSelect={(item) => {
+                    const selectable = toSelectableArticle(item);
+                    return selectable && renderSelect(selectable);
+                  }}
+                />
+              </>
+            )}
           </>
         )}
-      </>
+      </BulkSelection>
     );
   };
 

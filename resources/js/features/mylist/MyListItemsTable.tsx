@@ -1,5 +1,5 @@
 import axios from "axios";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { useApiCall } from "@/hooks/useApiCall";
@@ -10,6 +10,8 @@ interface MyListItemsTableProps {
   items: MyListItemShow[];
   listId: number;
   onUpdate: () => void;
+  /** 操作欄に足す「選ぶ」など */
+  renderSelect?: (item: MyListItemShow) => ReactNode;
 }
 
 /**
@@ -19,6 +21,7 @@ export const MyListItemsTable = ({
   items,
   listId,
   onUpdate,
+  renderSelect,
 }: MyListItemsTableProps) => {
   const { call, isLoading } = useApiCall();
   const [editingItemId, setEditingItemId] = useState<number | null>(null);
@@ -335,6 +338,7 @@ export const MyListItemsTable = ({
                           掲載ページ
                         </a>
                       )}
+                      {renderSelect?.(item)}
                       <Button
                         onClick={() => handleDelete(item.id)}
                         disabled={isLoading}

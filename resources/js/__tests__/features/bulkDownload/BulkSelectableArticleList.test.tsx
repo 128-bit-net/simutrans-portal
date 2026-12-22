@@ -257,6 +257,51 @@ describe("BulkSelectableArticleList", () => {
     ).toBeInTheDocument();
   });
 
+  it("失敗したものの記事名とリンクを結果に出す", async () => {
+    const user = userEvent.setup();
+    render(
+      <BulkSelectableArticleList
+        articles={[post, post2]}
+        download={resolvedDownload({
+          succeeded: [{ id: 101, title: "通勤電車セット", url: post.url }],
+          failed: [
+            { id: 102, title: "特急電車セット", url: "/users/x/express" },
+          ],
+        })}
+      />
+    );
+    await user.click(screen.getByLabelText("通勤電車セット を選ぶ"));
+    await user.click(screen.getByLabelText("特急電車セット を選ぶ"));
+    await user.click(
+      screen.getByRole("button", { name: "まとめてダウンロード" })
+    );
+
+    const resultArea = await screen.findByRole("status", {
+      name: "まとめてダウンロードの結果",
+    });
+    expect(
+      within(resultArea).getByRole("link", { name: /特急電車セット/ })
+    ).toHaveAttribute("href", "/users/x/express");
+    expect(within(resultArea).queryByText(/通勤電車セット/)).toBeNull();
+  });
+
+  it("選んだものを一覧で確かめ、そこから外せる", async () => {
+    const user = userEvent.setup();
+    render(<BulkSelectableArticleList articles={[post, intro]} />);
+    await user.click(screen.getByLabelText("通勤電車セット を選ぶ"));
+    await user.click(screen.getByLabelText("高架駅ホーム を選ぶ"));
+
+    const band = screen.getByRole("region", { name: "選択中のアドオン" });
+    await user.click(within(band).getByText("選んだものを見る"));
+    expect(
+      within(band).getByRole("link", { name: /高架駅ホーム/ })
+    ).toHaveAttribute("href", intro.url);
+    await user.click(within(band).getByLabelText("通勤電車セット を外す"));
+
+    expect(screen.getByText("1 件を選択中")).toBeInTheDocument();
+    expect(screen.getByLabelText("通勤電車セット を選ぶ")).toBeInTheDocument();
+  });
+
   describe("ダウンロードの上限で待つとき", () => {
     const yard = card({
       id: 114,
@@ -545,7 +590,12 @@ describe("BulkSelectableArticleList", () => {
     await user.click(
       screen.getByRole("button", { name: /まとめてダウンロード/ })
     );
-    const link = await screen.findByRole("link", { name: "高架駅ホーム ↗" });
+    const resultArea = await screen.findByRole("status", {
+      name: "まとめてダウンロードの結果",
+    });
+    const link = within(resultArea).getByRole("link", {
+      name: "高架駅ホーム ↗",
+    });
     link.addEventListener("click", (event) => event.preventDefault());
     await user.click(link);
 

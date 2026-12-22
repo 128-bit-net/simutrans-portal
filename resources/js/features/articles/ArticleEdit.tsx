@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   useArticleEditor,
   useIsArticleUpdated,
@@ -7,7 +7,7 @@ import axios from "axios";
 import { useAxiosError } from "@/hooks/useAxiosError";
 import { ArticlePreview } from "./ArticlePreview";
 import { ArticleForm } from "./ArticleForm";
-import { handleError } from "@/lib/errorHandler";
+import { handleError, isAxiosError } from "@/lib/errorHandler";
 import Button from "@/components/ui/Button";
 import { canChoosePublish, StatusText } from "./utils/articleUtil";
 import { useFillViewportHeight } from "@/hooks/useFillViewportHeight";
@@ -46,6 +46,23 @@ const savedMessage = () => {
   }
 };
 
+/** 公開すると一覧に載るのに pak が選ばれていないときの確認。更新のたびには聞かない */
+const NO_PAK_MESSAGE =
+  "Pakが選ばれていません。\nこのまま公開すると、トップの新着やPak別の一覧に載らず、見つけてもらいにくくなります（「その他のpak」と検索には載ります）。\nこのまま進めますか？";
+
+const isMissingPak = (
+  article: Article.MypageEdit,
+  categories: Category.Grouping
+): boolean =>
+  (article.post_type === "addon-post" ||
+    article.post_type === "addon-introduction") &&
+  !categories.pak.some((pak) => article.categories.includes(pak.id));
+
+/** ログインが切れている（401）か、切れて CSRF トークンが合わない（419） */
+const isLoginExpired = (error: unknown): boolean =>
+  isAxiosError(error) &&
+  (error.response?.status === 401 || error.response?.status === 419);
+
 /** 画面がこれより低いときは、編集欄を縮めずページ全体をスクロールさせる */
 const MIN_EDITOR_HEIGHT = 240;
 
@@ -63,6 +80,7 @@ export const ArticleEdit = () => {
     (s) => s.withoutUpdateModifiedAt
   );
   const followRedirect = useArticleEditor((s) => s.followRedirect);
+  const categories = useArticleEditor((s) => s.categories);
   const uploading = useArticleEditor((s) => s.uploadsInProgress > 0);
   const isDirty =
     useIsArticleUpdated() ||
@@ -73,7 +91,7 @@ export const ArticleEdit = () => {
   const [panel, setPanel] = useState<"edit" | "preview">("edit");
   const [savingStatus, setSavingStatus] = useState<ArticleStatus | null>(null);
   const saving = savingStatus !== null;
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<ReactNode>();
   const [success, setSuccess] = useState(savedMessage);
 
   const { setValidationErrorFrom, clearError } = useAxiosError();
@@ -110,6 +128,14 @@ export const ArticleEdit = () => {
    */
   const save = async (status: ArticleStatus = article.status) => {
     if (saveInProgress.current || saved.current || uploading) return;
+    const nextOperation = operationOf(status, article.id, initialStatus);
+    if (
+      (nextOperation === "publish" || nextOperation === "reservation") &&
+      isMissingPak(article, categories) &&
+      !window.confirm(NO_PAK_MESSAGE)
+    ) {
+      return;
+    }
     saveInProgress.current = true;
     setSavingStatus(status);
     setError(undefined);
@@ -132,7 +158,7 @@ export const ArticleEdit = () => {
         "/mypage/articles/edit/" +
           res.data.article_id +
           "?saved=" +
-          operationOf(status, article.id, initialStatus)
+          nextOperation
       );
     } catch (error) {
       if (setValidationErrorFrom(error)) {
@@ -140,6 +166,21 @@ export const ArticleEdit = () => {
         setPanel("edit");
         requestAnimationFrame(() =>
           contentRef.current?.scrollTo({ top: 0, behavior: "smooth" })
+        );
+      } else if (isLoginExpired(error)) {
+        setError(
+          <>
+            ログインが切れたため保存できませんでした。入力内容は保持しています。この画面は閉じずに、
+            <a
+              href="/login"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="v2-link"
+            >
+              別のタブでログイン
+            </a>
+            してから、もう一度保存してください。
+          </>
         );
       } else {
         setError(
@@ -262,7 +303,7 @@ export const ArticleEdit = () => {
             )}
             <p className="text-sm text-c-sub">
               {showPublishChoice
-                ? "予約投稿・非公開はステータス欄で選べます。"
+                ? "下書きはタイトルと記事URLだけで保存できます。予約投稿・非公開はステータス欄で選べます。"
                 : `保存後の状態は「${StatusText[article.status]}」です。`}
               {isDirty && !saving && " 未保存の変更があります。"}
             </p>
