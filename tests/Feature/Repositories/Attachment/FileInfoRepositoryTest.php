@@ -19,28 +19,14 @@ class FileInfoRepositoryTest extends TestCase
         $this->fileInfoRepository = app(FileInfoRepository::class);
     }
 
-    public function test_store_find_update_delete(): void
+    public function test_update_or_create(): void
     {
-        $attachment = Attachment::factory()->create();
+        $search = ['attachment_id' => Attachment::factory()->create()->id];
 
-        $data = [
-            'attachment_id' => $attachment->id,
-            'data' => ['width' => 800, 'height' => 600],
-        ];
+        $created = $this->fileInfoRepository->updateOrCreate($search, ['data' => ['width' => 800]]);
+        $updated = $this->fileInfoRepository->updateOrCreate($search, ['data' => ['width' => 1024]]);
 
-        $fileInfo = $this->fileInfoRepository->store($data);
-
-        $this->assertSame($attachment->id, $fileInfo->attachment_id);
-
-        $found = $this->fileInfoRepository->find($fileInfo->id);
-        $this->assertNotNull($found);
-        $this->assertSame($fileInfo->id, $found->id);
-
-        $this->fileInfoRepository->update($fileInfo, ['data' => ['width' => 1024, 'height' => 768]]);
-        $fileInfo->refresh();
-        $this->assertSame(1024, $fileInfo->data['width']);
-
-        $this->fileInfoRepository->delete($fileInfo);
-        $this->assertNull($this->fileInfoRepository->find($fileInfo->id));
+        $this->assertSame($created->id, $updated->id);
+        $this->assertSame(['width' => 1024], $updated->fresh()?->data);
     }
 }
