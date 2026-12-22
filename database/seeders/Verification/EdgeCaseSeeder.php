@@ -210,10 +210,7 @@ MD], ['page/others']);
 
         $broken = $this->addon('【検証】見られない記事だけを関連付け');
         $broken->articles()->attach(array_map(fn (Article $article): int => $article->id, array_values($hidden)));
-
-        // 互いに関連付ける
         $many->articles()->attach($broken->id);
-        $broken->articles()->attach($many->id);
     }
 
     /**
