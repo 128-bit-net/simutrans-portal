@@ -14,6 +14,7 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Support\Facades\Log;
 use Mockery\MockInterface;
 use Tests\Unit\TestCase;
 
@@ -162,7 +163,9 @@ class PKCEServiceTest extends TestCase
         });
 
         $sut = $this->getSUT($now, $mockClient, $mockRepository);
+        Log::spy();
         $result = $sut->generateToken($code, $codeVerifier);
+        Log::shouldNotHaveReceived('debug');
 
         $this->assertInstanceOf(OauthToken::class, $result);
         $this->assertEquals('twitter', $result->application);

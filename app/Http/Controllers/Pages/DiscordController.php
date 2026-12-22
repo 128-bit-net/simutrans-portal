@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Pages;
 use App\Actions\DiscordInvite\GenerateInviteCodeAction;
 use App\Http\Controllers\Controller;
 use App\Services\Front\MetaOgpService;
+use App\Services\Google\Recaptcha\RecaptchaException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Throwable;
@@ -35,7 +36,10 @@ class DiscordController extends Controller
                 'url' => $url,
                 'meta' => $this->metaOgpService->frontDiscord(),
             ]);
-        } catch (Throwable) {
+        } catch (RecaptchaException) {
+            abort(400);
+        } catch (Throwable $throwable) {
+            report($throwable);
             abort(400);
         }
     }
