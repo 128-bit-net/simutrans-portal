@@ -3,7 +3,10 @@ import { Profiler } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BulkSelectableArticleList } from "@/features/bulkDownload/BulkSelectableArticleList";
-import { SELECTION_STORAGE_KEY } from "@/features/bulkDownload/useBulkSelection";
+import {
+  SELECTION_STORAGE_KEY,
+  loadSelection,
+} from "@/features/bulkDownload/useBulkSelection";
 import type {
   BulkItem,
   BulkResult,
@@ -60,7 +63,7 @@ const resolvedDownload = (result: Partial<BulkResult>) =>
 
 describe("BulkSelectableArticleList", () => {
   beforeEach(() => {
-    window.sessionStorage.clear();
+    window.localStorage.clear();
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -75,7 +78,7 @@ describe("BulkSelectableArticleList", () => {
     expect(screen.queryByLabelText("遊び方の解説 を選ぶ")).toBeNull();
   });
 
-  it("選ぶと件数と内訳を出し、sessionStorage に残してページ送り後も復元する", async () => {
+  it("選ぶと件数と内訳を出し、localStorage に残してページ送り後も復元する", async () => {
     const user = userEvent.setup();
     const { unmount } = render(
       <BulkSelectableArticleList articles={[post, intro]} />
@@ -88,9 +91,7 @@ describe("BulkSelectableArticleList", () => {
     expect(
       screen.getByText(/ダウンロード 1 件 ・ 掲載先で入手 1 件/)
     ).toBeInTheDocument();
-    const stored = JSON.parse(
-      window.sessionStorage.getItem(SELECTION_STORAGE_KEY) ?? "[]"
-    );
+    const stored = loadSelection();
     expect(stored.map((i: BulkItem) => i.id)).toEqual([101, 202]);
 
     unmount();
@@ -115,12 +116,15 @@ describe("BulkSelectableArticleList", () => {
   });
 
   it("スマホ幅（sm 未満）では「選ぶ」も選択の帯も出さず、選択が残っていても操作の片方だけが残らない", () => {
-    // PC で選んだものが sessionStorage に残ったままスマホ幅で開いた状態
-    window.sessionStorage.setItem(
+    // PC で選んだものが localStorage に残ったままスマホ幅で開いた状態
+    window.localStorage.setItem(
       SELECTION_STORAGE_KEY,
-      JSON.stringify([
-        { id: 101, title: "通勤電車セット", url: "/users/alice/commuter" },
-      ])
+      JSON.stringify({
+        updatedAt: Date.now(),
+        items: [
+          { id: 101, title: "通勤電車セット", url: "/users/alice/commuter" },
+        ],
+      })
     );
     render(<BulkSelectableArticleList articles={[post, intro]} />);
 
@@ -167,7 +171,7 @@ describe("BulkSelectableArticleList", () => {
     expect(resultArea.parentElement).not.toHaveClass("hidden");
   });
 
-  it("sessionStorage が使えなくても選択できる", async () => {
+  it("localStorage が使えなくても選択できる", async () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("denied");
     });
@@ -514,9 +518,7 @@ describe("BulkSelectableArticleList", () => {
       );
       expect(resultArea).toHaveTextContent("マイリストに保存しておけます");
       expect(screen.getByText("2 件を選択中")).toBeInTheDocument();
-      const stored = JSON.parse(
-        window.sessionStorage.getItem(SELECTION_STORAGE_KEY) ?? "[]"
-      );
+      const stored = loadSelection();
       expect(stored.map((i: BulkItem) => i.id)).toEqual([125, 136]);
 
       // 再開は取得済みの件を含めない（同じ件の CV を二重に数えない）

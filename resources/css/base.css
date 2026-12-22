@@ -294,7 +294,7 @@
     @apply bg-c-main;
   }
   .v2-badge-sub {
-    @apply bg-c-sub/80;
+    @apply bg-c-sub;
   }
   .v2-badge-primary {
     @apply bg-c-primary;

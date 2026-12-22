@@ -10,6 +10,7 @@ import {
   type BulkProgress,
   type BulkResult,
 } from "./bulkDownload";
+import { runExclusively, waitForOtherRun } from "./exclusiveRun";
 import {
   isSelectable,
   useBulkSelection,
@@ -172,12 +173,13 @@ export const BulkSelection = ({
   className = "flex flex-col gap-4",
   download = downloadSequentially,
 }: Props) => {
-  const { items, isSelected, toggle, addAll, clear, replace } =
+  const { items, isSelected, toggle, addAll, remove, clear, latest } =
     useBulkSelection();
   const [progress, setProgress] = useState<BulkProgress | null>(null);
   const [isRunning, setIsRunning] = useState(false);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [isMyListOpen, setIsMyListOpen] = useState(false);
+  const [isRunningElsewhere, setIsRunningElsewhere] = useState(false);
   const runningRef = useRef(false);
   const cancelRef = useRef(false);
 
@@ -186,30 +188,47 @@ export const BulkSelection = ({
   const isLong = isLongWaiting(progress);
   const selectable = (selectAllTargets ?? []).filter(isSelectable);
 
+  const run = async () => {
+    cancelRef.current = false;
+    setIsRunning(true);
+    setFinished(null);
+
+    const targets = latest();
+    const result = await download(targets, {
+      onProgress: (next) => setProgress((prev) => nextProgress(prev, next)),
+      isCancelled: () => cancelRef.current,
+      onSaved: (item) => {
+        trackAcquisition("addon_bulk_download", item.id);
+        // 途中でこのタブを閉じても、保存済みのものを別のタブで取り直さないよう 1 件ごとに外す
+        remove([item.id]);
+      },
+    });
+
+    // 取得できたアドオン投稿だけ選択から外す。失敗・中止したものはもう一度試せるように、
+    // アドオン紹介は掲載先を開くまで・マイリストに保存できるように残す
+    remove(result.succeeded.map((item) => item.id));
+    setFinished({
+      ...result,
+      external: targets.filter((item) => !item.download_url),
+    });
+    setProgress(null);
+    setIsRunning(false);
+  };
+
   // クリックからだけ起動する（effect から起動すると StrictMode で 2 回走り CV が二重になる）
   const handleBulkDownload = async () => {
     if (runningRef.current) {
       return;
     }
     runningRef.current = true;
-    cancelRef.current = false;
-    setIsRunning(true);
-    setFinished(null);
-
-    const result = await download(items, {
-      onProgress: (next) => setProgress((prev) => nextProgress(prev, next)),
-      isCancelled: () => cancelRef.current,
-      onSaved: (item) => trackAcquisition("addon_bulk_download", item.id),
-    });
-
-    // 取得できたアドオン投稿だけ選択から外す。失敗・中止したものはもう一度試せるように、
-    // アドオン紹介は掲載先を開くまで・マイリストに保存できるように残す
-    const succeeded = new Set(result.succeeded.map((item) => item.id));
-    replace(items.filter((item) => !succeeded.has(item.id)));
-    setFinished({ ...result, external });
-    setProgress(null);
-    setIsRunning(false);
+    const ran = await runExclusively(run);
     runningRef.current = false;
+
+    if (!ran) {
+      setIsRunningElsewhere(true);
+      await waitForOtherRun();
+      setIsRunningElsewhere(false);
+    }
   };
 
   return (
@@ -240,7 +259,7 @@ export const BulkSelection = ({
       )}
 
       {/* 選択の帯と結果は一覧の後ろに置いて画面の下端に貼り付ける。出しても一覧を押し下げず、帯から始めた操作の結果も帯の位置に出す。
-          スマホ幅（sm 未満）では「選ぶ」と同じく出さない。PC で選んだものが sessionStorage に残っていても、
+          スマホ幅（sm 未満）では「選ぶ」と同じく出さない。PC で選んだものが残っていても、
           スマホ幅では帯も選ぶ操作もそろって消えるだけで、PC 幅に戻せばそのまま操作できる。
           PC 幅で始めた実行中・結果は、途中でウィンドウを狭めても中止や結果を見失わないよう出し続ける */}
       {(finished || items.length > 0 || isRunning) && (
@@ -281,7 +300,7 @@ export const BulkSelection = ({
                   {finished.resumeAt !== undefined && (
                     <>
                       {formatClock(finished.resumeAt)}{" "}
-                      以降に「まとめてダウンロード」を押すと続きから取得できます。タブを閉じると選択は消えます
+                      以降に「まとめてダウンロード」を押すと続きから取得できます。選択は最後の変更から24時間で消えます
                       {isAuthenticated
                         ? "（マイリストに保存しておけます）"
                         : ""}
@@ -364,7 +383,9 @@ export const BulkSelection = ({
                       <Button
                         variant="primary"
                         onClick={handleBulkDownload}
-                        disabled={downloadable.length === 0}
+                        disabled={
+                          downloadable.length === 0 || isRunningElsewhere
+                        }
                       >
                         まとめてダウンロード
                       </Button>
@@ -372,6 +393,11 @@ export const BulkSelection = ({
                   )}
                 </div>
               </div>
+              {isRunningElsewhere && (
+                <p className="text-body" role="status">
+                  別のタブでダウンロード中です。終わると、ここから始められます。
+                </p>
+              )}
               {progress && (
                 <p className="text-body" role="status">
                   <ProgressMessage progress={progress} isLong={isLong} />

@@ -31,7 +31,7 @@ const items = [
 ];
 
 describe("マイリストの「すべて選ぶ」", () => {
-  beforeEach(() => window.sessionStorage.clear());
+  beforeEach(() => window.localStorage.clear());
 
   it("入手できる記事だけを、選択済みと重複させずにすべて選ぶ", async () => {
     const user = userEvent.setup();
