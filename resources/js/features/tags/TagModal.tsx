@@ -75,6 +75,7 @@ export const TagModal = ({ tag, onClose, onSave }: Props) => {
             })()}
           </TextError>
           <Input
+            aria-label="名前"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -99,6 +100,7 @@ export const TagModal = ({ tag, onClose, onSave }: Props) => {
             })()}
           </TextError>
           <Textarea
+            aria-label="説明"
             rows={4}
             value={description}
             onChange={(e) => setDescription(e.target.value)}

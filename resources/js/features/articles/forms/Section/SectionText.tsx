@@ -14,6 +14,7 @@ export const SectionText = ({ section, idx, ...props }: Props) => {
     <>
       <TextError>{getError(`article.contents.sections.${idx}.text`)}</TextError>
       <Textarea
+        aria-label="本文"
         className="w-full"
         required
         maxLength={2048}

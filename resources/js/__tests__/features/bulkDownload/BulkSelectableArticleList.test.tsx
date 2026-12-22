@@ -605,14 +605,18 @@ describe("BulkSelectableArticleList", () => {
     ]);
   });
 
-  it("未ログインではマイリスト保存の代わりにログインへの導線を出す", async () => {
+  it("未ログインではマイリスト保存の代わりに、今のページへ戻るログインへの導線を出す", async () => {
+    window.history.replaceState(null, "", "/search?word=電車");
     const user = userEvent.setup();
     render(<BulkSelectableArticleList articles={[post]} />);
     await user.click(screen.getByLabelText("通勤電車セット を選ぶ"));
 
     expect(
       screen.getByRole("link", { name: "ログインしてマイリストに保存" })
-    ).toHaveAttribute("href", "/login");
+    ).toHaveAttribute(
+      "href",
+      `/login?redirect=${encodeURIComponent("/search?word=" + encodeURIComponent("電車"))}`
+    );
     expect(
       screen.queryByRole("button", { name: "マイリストに保存" })
     ).toBeNull();

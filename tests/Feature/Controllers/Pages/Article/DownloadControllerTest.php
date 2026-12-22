@@ -6,6 +6,8 @@ namespace Tests\Feature\Controllers\Pages\Article;
 
 use App\Models\Article;
 use App\Models\Attachment;
+use App\Models\Contents\AddonIntroductionContent;
+use App\Models\Contents\AddonPostContent;
 use Tests\Feature\TestCase;
 
 class DownloadControllerTest extends TestCase
@@ -36,5 +38,18 @@ class DownloadControllerTest extends TestCase
         $testResponse = $this->get(route('articles.conversion', ['article' => $article]));
 
         $testResponse->assertRedirect($article->contents->link);
+    }
+
+    public function test_ファイルやリンク先が無ければ記事へ戻れる404を返す(): void
+    {
+        $post = $this->createAddonPost();
+        $post->update(['contents' => new AddonPostContent(['file' => null])]);
+        $introduction = $this->createAddonIntroduction();
+        $introduction->update(['contents' => new AddonIntroductionContent(['link' => ''])]);
+
+        $this->get(route('articles.download', ['article' => $post]))
+            ->assertNotFound()->assertSee($post->title)->assertSee($post->showUrl());
+        $this->get(route('articles.conversion', ['article' => $introduction]))
+            ->assertNotFound()->assertSee($introduction->showUrl());
     }
 }

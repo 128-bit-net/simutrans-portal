@@ -167,6 +167,41 @@ describe("ArticleEdit", () => {
       );
     });
 
+    it.each([
+      ["publish", "publish", true, true],
+      ["update", "publish", true, false],
+      ["draft", "draft", false, false],
+    ] as const)(
+      "%s の結果に、公開中の記事だけ公開ページへのリンクを添える",
+      (saved, status, hasLink, hasDelay) => {
+        openWith(`?saved=${saved}`);
+        const article = {
+          ...mockArticle,
+          id: 1,
+          slug: "my-train",
+          status,
+          post_type: "addon-post",
+          categories: [3],
+        };
+        vi.mocked(useArticleEditor).mockImplementation((selector) =>
+          selector({
+            // 保存した後に編集を始めていても、リンク先は保存済みの URL
+            article: { ...article, slug: "editing" },
+            initialArticle: article,
+            user: { id: 5, nickname: "alice" },
+            categories: { pak: [{ id: 3 }] },
+          } as unknown as ReturnType<typeof useArticleEditor.getState>)
+        );
+        render(<ArticleEdit />);
+
+        const link = screen.queryByRole("link", { name: "公開ページを見る" });
+        expect(link?.getAttribute("href") ?? null).toBe(
+          hasLink ? "/users/alice/my-train" : null
+        );
+        expect(screen.queryByText(/10分ほど/) !== null).toBe(hasDelay);
+      }
+    );
+
     it("クエリに saved が無ければ何も表示せず、クエリも触らない", () => {
       const replaceState = openWith("?other=1");
       render(<ArticleEdit />);

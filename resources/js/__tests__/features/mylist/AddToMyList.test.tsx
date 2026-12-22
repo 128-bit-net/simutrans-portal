@@ -44,6 +44,28 @@ describe("AddToMyListButton コンポーネント", () => {
     ).toBeInTheDocument();
   });
 
+  it("メールアドレスが未確認なら、確認の画面へ案内する", async () => {
+    vi.mocked(axios.get).mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 403,
+        data: { message: "確認が済んでいません", code: "email_unverified" },
+      },
+    });
+    render(
+      <ToastProvider>
+        <AddToMyListButton articleId={1} />
+      </ToastProvider>
+    );
+    await userEvent.setup().click(screen.getByLabelText("マイリストに追加"));
+
+    expect(
+      await screen.findByRole("link", { name: "メールアドレスを確認する" })
+    ).toHaveAttribute("href", "/mypage/verify-required");
+    expect(screen.getByRole("alert")).toHaveTextContent("確認が済んでいません");
+    expect(screen.queryByText("新しいリストを作成")).toBeNull();
+  });
+
   it("モーダルにリスト選択UIが表示される", async () => {
     const user = userEvent.setup();
     render(

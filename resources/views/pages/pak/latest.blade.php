@@ -2,6 +2,7 @@
 
 @section('max-w', 'v2-page-lg')
 @section('page-content')
+  @php($mobileLimit = 4)
   <div class="v2-page v2-page-lg">
     <div class="space-y-8">
       <h2 class="v2-text-h3">新着アドオン</h2>
@@ -19,7 +20,13 @@
         </h3>
         @if ($pak128Japan !== [])
           <div class="mb-4">
-            @include('components.partials.latest-cards', ['key' => 'pak128-japan', 'cards' => $pak128Japan])
+            @include('components.partials.latest-cards', ['key' => 'pak128-japan', 'cards' => $pak128Japan, 'mobileLimit' => $mobileLimit])
+            {{-- スマホでは pak ごとの件数を減らし、続きは一覧で見てもらう --}}
+            @if (count($pak128Japan) > $mobileLimit)
+              <div class="mt-4 sm:hidden">
+                <x-ui.link :url="route('pak.128japan')" :title="'Pak128Japanの一覧をもっと見る'" />
+              </div>
+            @endif
           </div>
         @endif
       </div>
@@ -29,7 +36,13 @@
         </h3>
         @if ($pak128 !== [])
           <div class="mb-4">
-            @include('components.partials.latest-cards', ['key' => 'pak128', 'cards' => $pak128])
+            @include('components.partials.latest-cards', ['key' => 'pak128', 'cards' => $pak128, 'mobileLimit' => $mobileLimit])
+            {{-- スマホでは pak ごとの件数を減らし、続きは一覧で見てもらう --}}
+            @if (count($pak128) > $mobileLimit)
+              <div class="mt-4 sm:hidden">
+                <x-ui.link :url="route('pak.128')" :title="'Pak128の一覧をもっと見る'" />
+              </div>
+            @endif
           </div>
         @endif
       </div>
@@ -39,7 +52,13 @@
         </h3>
         @if ($pak64 !== [])
           <div class="mb-4">
-            @include('components.partials.latest-cards', ['key' => 'pak64', 'cards' => $pak64])
+            @include('components.partials.latest-cards', ['key' => 'pak64', 'cards' => $pak64, 'mobileLimit' => $mobileLimit])
+            {{-- スマホでは pak ごとの件数を減らし、続きは一覧で見てもらう --}}
+            @if (count($pak64) > $mobileLimit)
+              <div class="mt-4 sm:hidden">
+                <x-ui.link :url="route('pak.64')" :title="'Pak64の一覧をもっと見る'" />
+              </div>
+            @endif
           </div>
         @endif
       </div>
@@ -49,12 +68,19 @@
         </h3>
         @if ($pak256LongScale !== [])
           <div class="mb-4">
-            @include('components.partials.latest-cards', ['key' => 'pak256-longscale', 'cards' => $pak256LongScale])
+            @include('components.partials.latest-cards', ['key' => 'pak256-longscale', 'cards' => $pak256LongScale, 'mobileLimit' => $mobileLimit])
+            {{-- スマホでは pak ごとの件数を減らし、続きは一覧で見てもらう --}}
+            @if (count($pak256LongScale) > $mobileLimit)
+              <div class="mt-4 sm:hidden">
+                <x-ui.link :url="route('pak.256longscale')" :title="'Pak256.LongScaleの一覧をもっと見る'" />
+              </div>
+            @endif
           </div>
         @else
           <p class="text-note text-c-sub">まだアドオンが登録されていません。</p>
         @endif
       </div>
     </div>
+    <div id="app-latest-cards" class="contents"></div>
   </div>
 @endsection

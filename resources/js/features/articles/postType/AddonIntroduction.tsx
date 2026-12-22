@@ -37,6 +37,7 @@ export const AddonIntroduction = () => {
         </FormCaption>
         <TextError>{getError("article.contents.description")}</TextError>
         <Textarea
+          aria-label="説明"
           className="w-full"
           value={contents.description || ""}
           required
@@ -57,6 +58,7 @@ export const AddonIntroduction = () => {
         </FormCaption>
         <TextError>{getError("article.contents.author")}</TextError>
         <Input
+          aria-label="作者"
           className="w-full"
           required
           maxLength={255}
@@ -76,6 +78,7 @@ export const AddonIntroduction = () => {
         </FormCaption>
         <TextError>{getError("article.contents.link")}</TextError>
         <Input
+          aria-label="リンク先"
           type="url"
           className="w-full"
           required
@@ -94,6 +97,7 @@ export const AddonIntroduction = () => {
         <FormCaption>リンク先の種類（任意）</FormCaption>
         <TextError>{getError("article.contents.link_type")}</TextError>
         <select
+          aria-label="リンク先の種類（任意）"
           className="v2-input v2-input-select w-full"
           value={contents.link_type ?? ""}
           onChange={({ target: { value } }) =>
@@ -156,6 +160,7 @@ export const AddonIntroduction = () => {
             <FormCaption>謝辞</FormCaption>
             <TextError>{getError("article.contents.thanks")}</TextError>
             <Textarea
+              aria-label="謝辞"
               className="w-full"
               value={contents.thanks || ""}
               maxLength={2048}
@@ -171,6 +176,7 @@ export const AddonIntroduction = () => {
             <FormCaption>ライセンス</FormCaption>
             <TextError>{getError("article.contents.license")}</TextError>
             <Textarea
+              aria-label="ライセンス"
               className="w-full"
               maxLength={2048}
               value={contents.license || ""}

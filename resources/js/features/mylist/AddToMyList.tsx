@@ -84,7 +84,8 @@ export const AddToMyListModal = ({
   sleep = sleepMs,
 }: AddToMyListModalProps) => {
   const { call } = useApiCall();
-  const { lists, setLists, isLoading, error, setError } = useMyLists();
+  const { lists, setLists, isLoading, error, setError, isEmailUnverified } =
+    useMyLists();
   const [selectedListIds, setSelectedListIds] = useState<Set<number>>(
     new Set()
   );
@@ -208,6 +209,20 @@ export const AddToMyListModal = ({
       setError(errorMessages);
     }
   };
+
+  // 確認が済むまで一覧も作成も使えないので、案内だけを出す
+  if (isEmailUnverified) {
+    return (
+      <Modal title="マイリストに追加" onClose={onClose}>
+        <div className="v2-card v2-card-danger mb-4" role="alert">
+          <p className="v2-text-body">{error}</p>
+        </div>
+        <a href="/mypage/verify-required" className="v2-link">
+          メールアドレスを確認する
+        </a>
+      </Modal>
+    );
+  }
 
   return (
     // 保存中に閉じると裏で送信が続くので、終わるまで閉じさせない

@@ -120,5 +120,6 @@
         </div>
       </div>
     </div>
+    <div id="app-latest-cards" class="contents"></div>
   </div>
 @endsection

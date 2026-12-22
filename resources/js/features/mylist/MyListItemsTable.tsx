@@ -271,6 +271,7 @@ export const MyListItemsTable = ({
                     {editingItemId === item.id ? (
                       <>
                         <Input
+                          aria-label="メモ"
                           value={editingNote}
                           onChange={(e) => setEditingNote(e.target.value)}
                           disabled={isLoading}
@@ -296,15 +297,19 @@ export const MyListItemsTable = ({
                         </div>
                       </>
                     ) : (
-                      <div
-                        className="text-sm cursor-pointer v2-hover-bg-sub p-1 rounded truncate"
+                      <button
+                        type="button"
+                        className="block w-full text-left text-sm cursor-pointer v2-hover-bg-sub p-1 rounded truncate"
+                        aria-label={
+                          item.note ? `メモを編集: ${item.note}` : "メモを追加"
+                        }
                         onClick={() => handleEditNote(item)}
                         title={item.note || "メモを追加"}
                       >
                         {item.note || (
                           <span className="v2-text-sub">メモを追加</span>
                         )}
-                      </div>
+                      </button>
                     )}
                   </td>
                   <td>

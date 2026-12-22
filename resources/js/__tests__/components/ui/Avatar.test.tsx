@@ -15,13 +15,13 @@ describe("Avatar コンポーネント", () => {
 
   it("アバター画像が表示される", () => {
     render(<Avatar attachmentId={1} attachments={mockAttachments} />);
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveAttribute("src", "/storage/avatars/avatar1.jpg");
   });
 
   it("デフォルトアバターが表示される", () => {
     render(<Avatar attachmentId={null} attachments={mockAttachments} />);
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveAttribute("src", "/storage/default/avatar.png");
   });
 
@@ -33,13 +33,13 @@ describe("Avatar コンポーネント", () => {
         defaultUrl="/custom-avatar.png"
       />
     );
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveAttribute("src", "/custom-avatar.png");
   });
 
   it("アバター用のクラス名が適用される", () => {
     render(<Avatar attachmentId={1} attachments={mockAttachments} />);
-    const img = screen.getByRole("img");
+    const img = screen.getByRole("presentation");
     expect(img).toHaveClass("w-10");
     expect(img).toHaveClass("h-10");
     expect(img).toHaveClass("rounded-full");

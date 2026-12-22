@@ -39,20 +39,34 @@ export function DataTable<T, K extends string>({
           {headers.map((header) => (
             <th
               key={header.key}
+              aria-sort={
+                header.sortable && sort.column === header.key
+                  ? sort.order === "asc"
+                    ? "ascending"
+                    : "descending"
+                  : undefined
+              }
               onClick={() => header?.sortable && onSort(header.key)}
               className={twMerge(
                 header.width,
                 header.sortable && "cursor-pointer"
               )}
             >
-              {header.name}
-              <span className="ml-1 text-[10px]">
-                {header?.sortable && sort.column === header.key
-                  ? sort.order === "asc"
-                    ? "▲"
-                    : "▼"
-                  : ""}
-              </span>
+              {header.sortable ? (
+                // クリックは見出しのセルへ伝わる
+                <button type="button" className="cursor-pointer">
+                  {header.name}
+                  <span aria-hidden="true" className="ml-1 text-[10px]">
+                    {sort.column === header.key
+                      ? sort.order === "asc"
+                        ? "▲"
+                        : "▼"
+                      : ""}
+                  </span>
+                </button>
+              ) : (
+                header.name
+              )}
             </th>
           ))}
         </tr>

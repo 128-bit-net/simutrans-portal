@@ -21,6 +21,8 @@ export const Image = ({
           "aspect-video w-80 object-cover rounded-lg shadow-lg min-w-32"
       )}
       src={url}
+      // リンクのときは画像がリンクの名前になる。それ以外は飾りなので読み上げない
+      alt={openFullSize ? "元の画像を開く" : ""}
     />
   );
 

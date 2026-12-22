@@ -88,6 +88,7 @@ export const ArticleTable = ({ articles, limit, onClick }: Props) => {
         <div>
           <Select
             className="w-full"
+            aria-label="ステータスで絞り込む"
             value={statusFilter}
             onChange={(e) =>
               setStatusFilter(e.target.value as ArticleStatus | "")
@@ -105,6 +106,7 @@ export const ArticleTable = ({ articles, limit, onClick }: Props) => {
         <div>
           <Select
             className="w-full"
+            aria-label="投稿形式で絞り込む"
             value={postTypeFilter}
             onChange={(e) =>
               setPostTypeFilter(e.target.value as ArticlePostType | "")
@@ -122,6 +124,7 @@ export const ArticleTable = ({ articles, limit, onClick }: Props) => {
           <Input
             className="w-full"
             type="search"
+            aria-label="記事を検索"
             value={criteria}
             onChange={(e) => setCriteria(e.target.value)}
             placeholder="検索"
@@ -148,7 +151,16 @@ export const ArticleTable = ({ articles, limit, onClick }: Props) => {
               className={twMerge("cursor-pointer", StatusClass[article.status])}
               onClick={() => onClick?.(article)}
             >
-              <td>{article.title}</td>
+              <td>
+                {/* 行のクリックと同じ操作を、キーボードと読み上げでもできるようにする。クリックは行へ伝わる */}
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  className="w-full cursor-pointer text-left"
+                >
+                  {article.title}
+                </button>
+              </td>
               <td>{StatusText[article.status]}</td>
               <td>{PostTypeText[article.post_type]}</td>
               <td>

@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import Button from "@/components/ui/Button";
 import { AddToMyListModal } from "../mylist/AddToMyList";
 import { acquisitionTracking, trackAcquisition } from "@/lib/ga";
+import { loginUrl } from "@/lib/loginUrl";
 import {
   downloadSequentially,
   isLongWait,
@@ -24,6 +25,7 @@ type Props = {
   /** 渡すと、その全部を選ぶ「すべて選ぶ」を一覧の前に出す */
   selectAllTargets?: SelectableArticle[];
   isAuthenticated?: boolean;
+  className?: string;
   /** テストで差し替える */
   download?: typeof downloadSequentially;
 };
@@ -167,6 +169,7 @@ export const BulkSelection = ({
   children,
   selectAllTargets,
   isAuthenticated = false,
+  className = "flex flex-col gap-4",
   download = downloadSequentially,
 }: Props) => {
   const { items, isSelected, toggle, addAll, clear, replace } =
@@ -210,7 +213,7 @@ export const BulkSelection = ({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={className}>
       {selectable.length > 0 && (
         // 「選ぶ」と同じく、スマホ幅（sm 未満）では出さない
         <div className="hidden sm:block">
@@ -351,7 +354,8 @@ export const BulkSelection = ({
                         </Button>
                       ) : (
                         <a
-                          href="/login"
+                          href={loginUrl()}
+                          rel="nofollow"
                           className="v2-button-outline v2-button-md v2-button-primary-outline inline-block"
                         >
                           ログインしてマイリストに保存
