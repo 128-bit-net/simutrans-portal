@@ -123,6 +123,19 @@ abstract class BaseRequest extends FormRequest
     }
 
     /**
+     * 選べる関連記事。新しく付けられるのは公開中の記事だけ。
+     * 既に付いているものは、後から公開中でなくなっても編集を妨げないよう認める
+     */
+    protected function selectableArticle(): Exists
+    {
+        $attachedIds = $this->currentArticle()?->articles()->pluck('articles.id')->all() ?? [];
+
+        return Rule::exists('articles', 'id')->where(fn (Builder $query) => $query->where(
+            fn (Builder $query) => $query->where('status', ArticleStatus::Publish->value)->orWhereIn('id', $attachedIds)
+        ));
+    }
+
+    /**
      * 選べるカテゴリ。管理者専用のものは管理者だけが新しく付けられる。
      * 既に付いているものは画面に出ず外せないので、編集を妨げないよう認める
      */

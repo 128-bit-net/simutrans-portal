@@ -29,7 +29,7 @@ class StoreRequest extends BaseRequest
             'article.contents' => 'required|array',
             'article.published_at' => ['required_if:article.status,'.ArticleStatus::Reservation->value, 'nullable', 'date', resolve(ReservationPublishedAt::class)],
             'article.articles' => 'present|array|max:10',
-            'article.articles.*' => 'required|distinct|exists:articles,id,status,publish',
+            'article.articles.*' => ['required', 'distinct', $this->selectableArticle()],
             'should_notify' => 'nullable|boolean',
         ];
     }

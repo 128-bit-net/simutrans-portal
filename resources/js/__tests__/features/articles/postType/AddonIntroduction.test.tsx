@@ -96,6 +96,29 @@ describe("AddonIntroduction", () => {
     expect(screen.queryByText("記事11 (u)")).not.toBeInTheDocument();
   });
 
+  it("公開中でなくなった関連記事が見えて、外せる", async () => {
+    const user = userEvent.setup();
+    useArticleEditor.setState((state) => {
+      state.article.articles = [1, 99];
+      state.relationalArticles = [
+        { id: 1, title: "記事1", user_name: "u" },
+      ] as unknown as Article.MypageRelational[];
+    });
+
+    render(<AddonIntroduction />);
+    await user.click(
+      screen.getByRole("button", { name: /公開中でない記事 \(ID: 99\)/ })
+    );
+
+    expect(useArticleEditor.getState().article.articles).toEqual([1]);
+    expect(
+      screen.queryByRole("button", { name: /公開中でない記事/ })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /記事1 \(u\)/ })
+    ).toBeInTheDocument();
+  });
+
   it("閉じた後でも、エラーを消してから同じエラーが再度出ると開き直す", async () => {
     const user = userEvent.setup();
     const setThanksError = () =>
