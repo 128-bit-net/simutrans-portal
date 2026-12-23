@@ -56,7 +56,6 @@ This application is a Laravel application and its main Laravel ecosystems packag
 - laravel/dusk (DUSK) - v8
 - laravel/pint (PINT) - v1
 - phpunit/phpunit (PHPUNIT) - v12
-- rector/rector (RECTOR) - v2
 - react (REACT) - v19
 - eslint (ESLINT) - v9
 - prettier (PRETTIER) - v3
