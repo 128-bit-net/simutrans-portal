@@ -63,14 +63,17 @@ jobs:
 
   phpunit:
     name: Test (PHPUnit - PHP ${{ matrix.php }} - ${{ matrix.suite }})
-    needs: [phpstan]
     runs-on: ubuntu-latest
+    env:
+      # matrix の Feature-N の数と合わせる
+      FEATURE_SHARDS: 3
     strategy:
       fail-fast: false
       matrix:
         # 本番（レンタルサーバー）の 8.3 と、最新の 8.6 だけを確かめる
         php: ["8.3", "8.6"]
-        suite: [Unit, Feature]
+        # Feature は時間がかかるので分ける（ファイルの割り当ては下の Feature のステップ）
+        suite: [Unit, Feature-1, Feature-2, Feature-3]
         include:
           # 8.6 の ext-zip は版が 8.6.0 になり、spatie/laravel-backup 10.3 の ext-zip ^1.14 と合わない。
           # 8.6 対応版（10.5）は PHP ^8.4 を要求し本番の 8.3 と両立しないため、8.6 のときだけ要件を外す
@@ -79,14 +82,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: php -r "copy('.env.ci', '.env');"
+      - uses: ./.github/actions/start-mysql
+        if: startsWith(matrix.suite, 'Feature')
       - uses: ./.github/actions/php
         with:
           php-version: ${{ matrix.php }}
           composer-options: ${{ matrix.composer-options || '' }}
       - uses: ./.github/actions/nodejs
       - uses: ./.github/actions/mysql
-        if: matrix.suite == 'Feature'
-      - run: php artisan test --testsuite=${{ matrix.suite }}
+        if: startsWith(matrix.suite, 'Feature')
+      - name: Unit tests
+        if: matrix.suite == 'Unit'
+        run: php artisan test --testsuite=Unit
+      # tests/Feature の全ファイルを名前順に 1 つずつ振り分ける。テストを足しても割り当ての変更は要らない
+      - name: Feature tests
+        if: startsWith(matrix.suite, 'Feature')
+        run: |
+          suite='${{ matrix.suite }}'
+          files=$(find tests/Feature -name '*Test.php' | LC_ALL=C sort | awk -v shard="${suite#Feature-}" -v total="$FEATURE_SHARDS" 'NR % total == shard % total')
+          test -n "$files"
+          php artisan test $files
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

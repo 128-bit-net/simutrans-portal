@@ -1,18 +1,17 @@
-name: "Setup MySQL"
-description: "Setup MySQL"
+name: "Wait for MySQL"
+description: "start-mysql で起動した MySQL を待ち、テスト用の DB を作る"
 runs:
   using: "composite"
   steps:
-    # ランナーのイメージから MySQL が外れたため、コンテナで起動する（以前の既定は MySQL 8.0）
-    - name: Start MySQL
+    - name: Wait for MySQL
       run: |
-        docker run -d --name mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root mysql:8.0
-        for i in $(seq 1 60); do
-          if docker exec mysql mysql -uroot -proot -h127.0.0.1 -e 'select 1' >/dev/null 2>&1; then
+        for i in $(seq 1 120); do
+          if docker exec mysql mysql -uroot -proot -h127.0.0.1 -e 'select version()' 2>/dev/null; then
             exit 0
           fi
-          sleep 2
+          sleep 1
         done
+        cat "$RUNNER_TEMP/mysql-start.log"
         docker logs mysql
         exit 1
       shell: bash
@@ -20,11 +19,6 @@ runs:
     - name: Setup database
       run: |
         docker exec mysql mysql -uroot -proot -e 'CREATE DATABASE IF NOT EXISTS test;'
-      shell: bash
-
-    - name: show version
-      run: |
-        docker exec mysql mysql -uroot -proot -e 'select version()'
       shell: bash
 
     - name: chmod 777
