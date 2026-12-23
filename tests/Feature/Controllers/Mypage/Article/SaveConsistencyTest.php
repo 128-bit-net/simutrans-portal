@@ -68,6 +68,47 @@ class SaveConsistencyTest extends TestCase
         $this->assertSame([$category->id], $article->fresh()?->categories->pluck('id')->all());
     }
 
+    #[TestWith([ArticleStatus::Draft])]
+    #[TestWith([ArticleStatus::Private])]
+    #[TestWith([ArticleStatus::Reservation])]
+    #[TestWith([ArticleStatus::Trash])]
+    public function test_付与済みの関連記事が公開中でなくなっても保存でき関連が残る(ArticleStatus $status): void
+    {
+        $related = Article::factory()->markdown()->publish()->create();
+        $article = $this->publishedArticle();
+        $this->update($article, ['articles' => [$related->id]])->assertOk();
+        $related->update(['status' => $status]);
+
+        $this->update($article, ['articles' => [$related->id]])->assertOk();
+        $this->assertSame([$related->id], $article->fresh()?->articles->pluck('id')->all());
+
+        $this->update($article, ['articles' => []])->assertOk();
+        $this->assertSame([], $article->fresh()?->articles->pluck('id')->all());
+    }
+
+    #[TestWith([ArticleStatus::Draft])]
+    #[TestWith([ArticleStatus::Private])]
+    #[TestWith([ArticleStatus::Reservation])]
+    #[TestWith([ArticleStatus::Trash])]
+    public function test_公開中でない記事は新しく関連記事に加えられない(ArticleStatus $status): void
+    {
+        $attached = Article::factory()->markdown()->draft()->create();
+        $related = Article::factory()->markdown()->publish()->create(['status' => $status]);
+        $article = $this->publishedArticle();
+        $article->articles()->attach($attached);
+        // ほかの記事に付いていても、この記事に付いていなければ認めない
+        $this->publishedArticle()->articles()->attach($related);
+
+        $this->update($article, ['articles' => [$attached->id, $related->id]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('article.articles.1')
+            ->assertJsonMissingValidationErrors('article.articles.0');
+
+        $this->store($this->user, ['articles' => [$related->id]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('article.articles.0');
+    }
+
     public function test_公開中の記事を予約にすると指定した日時で予約される(): void
     {
         $article = $this->publishedArticle(['published_at' => now()->subYear()]);

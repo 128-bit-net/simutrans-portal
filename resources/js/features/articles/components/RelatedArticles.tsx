@@ -29,8 +29,12 @@ export const RelatedArticles = () => {
           update((draft) => (draft.articles = articleIds))
         }
         render={(o) => `${o.title} (${o.user_name})`}
+        renderMissing={(id) => `公開中でない記事 (ID: ${id})`}
       />
       <TextSub>最大{RELATED_ARTICLES_LIMIT}件まで選べます。</TextSub>
+      <TextSub>
+        公開中でない記事は記事ページに表示されません。公開に戻ると再び表示されます。
+      </TextSub>
     </div>
   );
 };

@@ -16,6 +16,8 @@ type Props<T extends SearchableItem = SearchableItem> = {
   placeholder?: string;
   onChange?: (selectedIds: number[]) => void;
   render?: (option: T) => string;
+  /** 選択済みで候補に無いものの表示名。渡すと、見えて外せるようになる */
+  renderMissing?: (id: number) => string;
   className?: string;
 };
 
@@ -28,6 +30,7 @@ export const SelectableSearch = <T extends SearchableItem = SearchableItem>({
   className,
   onChange,
   render,
+  renderMissing,
 }: Props<T>) => {
   const [criteria, setCriteria] = useState("");
 
@@ -55,6 +58,9 @@ export const SelectableSearch = <T extends SearchableItem = SearchableItem>({
   };
 
   const selectedItems = options.filter((o) => selectedIds.includes(o.id));
+  const missingIds = renderMissing
+    ? selectedIds.filter((id) => !options.some((o) => o.id === id))
+    : [];
   const filteredItems = options.filter(
     (o) =>
       getLabel(o).toLowerCase().includes(criteria.toLowerCase()) &&
@@ -70,7 +76,14 @@ export const SelectableSearch = <T extends SearchableItem = SearchableItem>({
               <span className="ml-2">✕</span>
             </Button>
           ))}
-          {selectedItems.length === 0 && (
+          {renderMissing &&
+            missingIds.map((id) => (
+              <Button key={id} onClick={() => remove(id)}>
+                {renderMissing(id)}
+                <span className="ml-2">✕</span>
+              </Button>
+            ))}
+          {selectedItems.length + missingIds.length === 0 && (
             <span className="text-c-sub">（未選択）</span>
           )}
         </div>
