@@ -136,6 +136,7 @@ class ArticleRepository
 
         return $builder
             ->with('user:id,email')
+            ->orderBy('articles.id')
             ->cursor();
     }
 
