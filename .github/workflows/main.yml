@@ -30,10 +30,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/php
       - uses: ./.github/actions/nodejs
-      - run: npm run build
-      - run: npm run types
-      - run: npx eslint .
-      - run: npm run format:check
+      # 型検査とビルドが読む翻訳を先に作る（ビルドの中で作るのを待たずに、下を同時に流すため）
+      - run: php artisan lang:export-json
+      - run: node scripts/run-parallel.js "build:npm run build" "types:npm run types" "eslint:npx eslint ." "format:npm run format:check"
 
   phpstan:
     name: Static Analysis (PHPStan)
@@ -49,8 +48,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: php -r "copy('.env.ci', '.env');"
-      - uses: ./.github/actions/php
+      # テストが PHP から要るのは翻訳の JSON だけなので、キャッシュに無いときだけ PHP を準備して作る
+      - name: Cache translations
+        id: cache-translations
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: resources/js/utils/ja.json
+          key: translations-${{ hashFiles('lang/ja/**', 'app/Console/Commands/LangJsonExportCommand.php') }}
+      - if: steps.cache-translations.outputs.cache-hit != 'true'
+        run: php -r "copy('.env.ci', '.env');"
+      - if: steps.cache-translations.outputs.cache-hit != 'true'
+        uses: ./.github/actions/php
+      - if: steps.cache-translations.outputs.cache-hit != 'true'
+        run: php artisan lang:export-json
       - uses: ./.github/actions/nodejs
       - run: npm run test:front
         env:
@@ -88,7 +98,6 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           composer-options: ${{ matrix.composer-options || '' }}
-      - uses: ./.github/actions/nodejs
       - uses: ./.github/actions/mysql
         if: startsWith(matrix.suite, 'Feature')
       - name: Unit tests

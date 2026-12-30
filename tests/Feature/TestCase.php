@@ -32,6 +32,8 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // ビルドしなくても画面を描けるようにする。@vite の指定の正しさは ViteEntryPointsTest で確かめる
+        $this->withoutVite();
         Sleep::fake();
         $snapshotDirectory = storage_path('framework/testing/snapshot-'.Str::uuid());
         config(['public-article-snapshot.path' => $snapshotDirectory.'/snapshot.json']);
