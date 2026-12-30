@@ -39,6 +39,21 @@ class CursorCheckLinkTest extends TestCase
         $this->assertCount(1, $lazyCollection, 'アドオン紹介記事のみ取得できること');
     }
 
+    public function test処理順(): void
+    {
+        // slug・公開日時・更新日時のどのインデックスで読んでも、ID の順と逆になるようにする
+        $this->article->update(['slug' => 'z', 'published_at' => now()->subDay(), 'modified_at' => now()->subDay()]);
+        $second = Article::factory()->addonIntroduction()->publish()->create([
+            'user_id' => $this->article->user_id,
+            'slug' => 'a',
+            'published_at' => now()->subDays(3),
+            'modified_at' => now()->subDays(3),
+            'contents' => ['link' => '/other_url', 'exclude_link_check' => false],
+        ]);
+
+        $this->assertSame([$this->article->id, $second->id], $this->articleRepository->cursorCheckLink()->pluck('id')->all());
+    }
+
     public function testチェック無効(): void
     {
         $contents = $this->article->contents;

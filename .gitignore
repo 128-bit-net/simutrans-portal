@@ -17,6 +17,7 @@
 .env.backup
 .env.production
 .phpunit.result.cache
+/phpunit.shard.xml
 Homestead.json
 Homestead.yaml
 auth.json

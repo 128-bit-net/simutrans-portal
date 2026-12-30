@@ -29,6 +29,7 @@
   "require-dev": {
     "barryvdh/laravel-debugbar": "^4.4.5",
     "barryvdh/laravel-ide-helper": "^3.8.0",
+    "brianium/paratest": "^7.20",
     "fakerphp/faker": "^1.24.1",
     "filp/whoops": "^2.19.5",
     "icanhazstring/composer-unused": "^0.9.9",
