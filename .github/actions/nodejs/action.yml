@@ -2,9 +2,9 @@ name: "Setup nodejs"
 description: "Setup nodejs"
 inputs:
   asset-key:
-    description: "アセットキャッシュのキー"
+    description: "アセットキャッシュのキー。指定したときだけ、アセットのキャッシュとビルドを行う"
     required: false
-    default: "asset"
+    default: ""
 runs:
   using: "composite"
   steps:
@@ -18,7 +18,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules
-        key: npm-${{ hashFiles('**/package-lock.json') }}
+        key: npm-${{ hashFiles('package-lock.json') }}
 
     - name: npm install
       if: steps.cache-npm.outputs.cache-hit != 'true'
@@ -26,6 +26,7 @@ runs:
       shell: bash
 
     - name: Cache Asset
+      if: inputs.asset-key != ''
       id: cache-asset
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -33,6 +34,6 @@ runs:
         key: ${{ inputs.asset-key }}-${{ hashFiles('resources/*' ) }}
 
     - name: Build Asset
-      if: steps.cache-asset.outputs.cache-hit != 'true'
+      if: inputs.asset-key != '' && steps.cache-asset.outputs.cache-hit != 'true'
       run: npm run build
       shell: bash
